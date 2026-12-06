@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '1단계 v0.6';
+const VERSION = '1단계 v0.7';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그'
@@ -38,7 +38,7 @@ const SETTINGS = [
 
 const TASK_H = ['키', '탭', '시작행', '기한(B)', '업무명(C)', '세부 단계(D)', '확인(E)', '주기',
   '마감규칙', '규칙 출처', '종류', '기록형', '알림', '다음 마감', '원래 마감(휴일 전)', '알림 시작', '오늘 상태', '메모', '가져온 시각'];
-const LEAD_H = ['키', '받은 시각', '채팅방', '분류', '원문', '마감', '마감 근거', '상태', '내 일?', '후속', '보낸사람ID', '최근 시각', '메모'];
+const LEAD_H = ['키', '받은 시각', '채팅방', '분류', '원문', '마감', '마감 근거', '상태', '내 일?', '후속', '보낸사람ID', '최근 시각', '메모', '스레드'];
 const REC_H = ['기록 시각', '키', '업무명', '마감일', '상태', '① 어떻게 해결', '② 자료 어디 보관', '③ 앞으로', '증빙(파일·사진 위치)'];
 const TEST_H = ['시각', '종류', '받는 곳', '제목', '본문'];
 const USER_COLS = ['마감규칙', '규칙 출처', '종류', '기록형', '알림', '메모'];
@@ -52,7 +52,7 @@ function onOpen() {
     .addSeparator()
     .addItem('지금 가져오기 (업무 + 채팅)', 'fetchNow')
     .addItem('선택한 줄 완료 기록 쓰기', 'startRecord')
-    .addItem('채팅 처음부터 다시 읽기 (최근 7일)', 'resetChatRead')
+    .addItem('채팅 다시 읽기 (팀장지시 비우고 최근 7일)', 'resetChatRead')
     .addSeparator()
     .addItem('시험: 아침 요약', 'morningDigest')
     .addItem('시험: 강한 알람 검사', 'strongCheck')
@@ -149,8 +149,14 @@ function fetchNow() {
 
 /** 채팅을 최근 7일치부터 다시 읽기 (이미 있는 줄은 그대로, 같은 스레드는 합쳐짐) */
 function resetChatRead() {
+  const ui = SpreadsheetApp.getUi();
+  const ok = ui.alert('채팅 다시 읽기', '팀장지시 탭을 비우고 최근 7일치를 처음부터 다시 읽습니다. (상태·메모에 적은 내용도 지워집니다) 진행할까요?', ui.ButtonSet.YES_NO);
+  if (ok !== ui.Button.YES) return;
+  const sh = resetSheet(TAB.LEAD);
+  sh.getRange(1, 1, 1, LEAD_H.length).setValues([LEAD_H]).setFontWeight('bold').setBackground('#eef2f7');
+  sh.setFrozenRows(1);
   PropertiesService.getScriptProperties().setProperty('chatLastRead', new Date(Date.now() - 7 * 864e5).toISOString());
-  toast('채팅: ' + fetchChat());
+  toast('채팅: ' + fetchChat() + ' (' + VERSION + ')');
 }
 
 // ───────────────────────── 업무 가져오기 ─────────────────────────
@@ -401,8 +407,8 @@ function fetchChat() {
   const startedAt = new Date().toISOString();
   const sh = ensureSheet(TAB.LEAD, LEAD_H);
   const table = readTable(sh);
-  const byKey = {};
-  table.rows.forEach(function (r, i) { byKey[r['키']] = i; });
+  const byKey = {}, byThread = {};
+  table.rows.forEach(function (r, i) { byKey[r['키']] = i; if (r['스레드']) byThread[r['스레드']] = i; });
   const ctx = {
     leaders: leaders, me: cfg('내 사용자ID') ? userId(cfg('내 사용자ID')) : '', nick: splitList(cfg('내 호칭')),
     gd: splitList(cfg('강동 키워드')), kw: splitList(cfg('지시 키워드'))
@@ -411,32 +417,36 @@ function fetchChat() {
   listSpaces().filter(function (s) { return !s.lastActiveTime || s.lastActiveTime > last; }).forEach(function (s) {
     let token;
     do {
-      const res = Chat.Spaces.Messages.list(s.name, { filter: 'createTime > "' + last + '"', pageSize: 100, pageToken: token });
+      const res = Chat.Spaces.Messages.list(s.name, { filter: 'createTime > "' + last + '"', pageSize: 100, pageToken: token, orderBy: 'createTime asc' });
       (res.messages || []).forEach(function (m) {
+        if (byKey[m.name] !== undefined) return;                       // 이미 넣은 글
         const text = m.text || '';
         const sender = (m.sender && m.sender.name) || '';
-        const key = (m.thread && m.thread.name) || m.name;
-        if (byKey[key] !== undefined) {            // 같은 스레드의 후속 글 → 같은 줄에 붙임
-          const row = table.rows[byKey[key]];
-          if (String(row['후속']).indexOf(m.createTime) >= 0 || row['받은 시각'] === kst(m.createTime)) return;   // 이미 넣은 글
-          row['후속'] = (row['후속'] ? row['후속'] + '\n' : '') + '[' + kst(m.createTime) + (ctx.leaders.indexOf(sender) >= 0 ? ' 팀장' : '') + '] ' + text + ' {' + m.createTime + '}';
+        const isLeader = ctx.leaders.indexOf(sender) >= 0;
+        const thread = (m.thread && m.thread.name) || '';
+        // 답글(스레드 안의 댓글)만 원래 지시 줄에 붙임. 새 글은 각각 새 줄.
+        if (m.threadReply && thread && byThread[thread] !== undefined) {
+          const row = table.rows[byThread[thread]];
+          if (String(row['후속']).indexOf(m.name) >= 0) return;
+          row['후속'] = (row['후속'] ? row['후속'] + '\n' : '') + '[' + kst(m.createTime) + (isLeader ? ' 팀장' : '') + '] ' + text + ' {' + m.name + '}';
           row['최근 시각'] = kst(m.createTime);
-          if (ctx.leaders.indexOf(sender) >= 0) {
+          if (isLeader) {
             const dl = parseDeadline(text, new Date(m.createTime));
             if (dl.date) { row['마감'] = dl.label; row['마감 근거'] = dl.evidence; }
           }
           merged++;
           return;
         }
-        if (ctx.leaders.indexOf(sender) < 0) return;
+        if (!isLeader) return;
         const cls = classify(s, m, text, ctx);
         const dl = parseDeadline(text, new Date(m.createTime));
         const row = {
-          '키': key, '받은 시각': kst(m.createTime), '채팅방': spaceLabel(s), '분류': cls, '원문': text,
+          '키': m.name, '받은 시각': kst(m.createTime), '채팅방': spaceLabel(s), '분류': cls, '원문': text,
           '마감': dl.label, '마감 근거': dl.evidence, '상태': cls === '참고' ? '' : '준비 전', '내 일?': '',
-          '후속': '', '보낸사람ID': sender, '최근 시각': kst(m.createTime), '메모': ''
+          '후속': '', '보낸사람ID': sender, '최근 시각': kst(m.createTime), '메모': '', '스레드': thread
         };
-        byKey[key] = table.rows.length;
+        byKey[m.name] = table.rows.length;
+        if (thread && !m.threadReply) byThread[thread] = table.rows.length;
         table.rows.push(row);
         added++;
       });
