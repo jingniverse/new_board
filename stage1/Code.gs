@@ -272,6 +272,8 @@ function guessRule(period, b) {
   if (period === '분기' || period === '반기') {
     const endM = period === '분기' ? '3,6,9,12' : '6,12';
     const nextM = period === '분기' ? '1,4,7,10' : '1,7';
+    const listed = (t.match(/(\d{1,2})\s*월(?!\s*\d)/g) || []).map(function (x) { return parseInt(x, 10); });
+    if (listed.length >= 2 && !day) return '매년 ' + listed.join(',') + '월 말일';      // "하절기 5월 / 동절기 11월"
     if (day) return '매년 ' + (after ? nextM : endM) + '월 ' + (+day[1]) + '일';
     if (end || after) return '매년 ' + (after ? nextM : endM) + '월 말일';
   }
