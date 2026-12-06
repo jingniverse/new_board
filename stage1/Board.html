@@ -49,6 +49,9 @@
   .c-check{border-left-color:#9aa3b2}
   .c-done{border-left-color:var(--green);opacity:.85}
   .more{width:100%;margin-top:4px}
+  .acts{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .acts .btn{padding:4px 10px;font-size:13px}
+  .acts input{flex:1;min-width:160px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px}
   .quote{margin-top:4px;font-size:14px;color:var(--ink);background:var(--gray-bg);border-radius:8px;padding:6px 8px}
   details summary{cursor:pointer;color:var(--sub);font-size:14px}
   footer{color:var(--sub);font-size:13px;padding:0 16px 30px}
@@ -98,7 +101,24 @@ function leadCard(l, cls){
   return '<div class="card ' + cls + '"><div class="top"><span class="when" style="color:var(--violet)">' + esc(when) + '</span>' +
     '<span class="what">' + esc(l.room) + '</span><span class="st">' + esc(l.status) + '</span></div>' +
     '<div class="quote">' + esc(l.text) + (l.text.length >= 140 ? '…' : '') + '</div>' +
-    '<div class="sub">받은 시각 ' + esc(l.when) + (l.follow ? ' · 답글 ' + l.follow + '개' : '') + '</div></div>';
+    '<div class="sub">받은 시각 ' + esc(l.when) + (l.follow ? ' · 답글 ' + l.follow + '개' : '') + '</div>' +
+    '<div class="acts" data-k="' + esc(l.key) + '">' +
+      (OPEN === l.key
+        ? '<input id="memo" placeholder="어떻게 처리했는지 한 줄 (예: 은행 확인 후 센터장님께 안내)"><button class="btn primary" onclick="mark(this,\'done\')">저장</button><button class="btn" onclick="OPEN=null;render()">취소</button>'
+        : '<button class="btn" onclick="OPEN=this.parentNode.dataset.k;render();setTimeout(()=>{const m=document.getElementById(\'memo\');m&&m.focus()},0)">처리함</button><button class="btn" onclick="mark(this,\'notmine\')">내 일 아님</button>') +
+    '</div></div>';
+}
+
+let OPEN = null;
+function mark(btn, action){
+  const k = btn.parentNode.dataset.k;
+  const memoEl = document.getElementById('memo');
+  const memo = action === 'done' && memoEl ? memoEl.value.trim() : '';
+  btn.disabled = true; btn.textContent = '저장 중…';
+  google.script.run
+    .withSuccessHandler(() => { DATA.leads = DATA.leads.filter(l => l.key !== k); OPEN = null; render(); })
+    .withFailureHandler(e => { alert('저장하지 못했습니다: ' + e.message); btn.disabled = false; })
+    .markLead(k, action, memo);
 }
 
 function sectionHtml(id, title, color, items, wide, emptyMsg, extra){

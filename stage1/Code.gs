@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '1단계 v0.9';
+const VERSION = '1단계 v1.0';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그'
@@ -642,7 +642,7 @@ function getBoardData(refresh) {
     const age = Math.round((today - d0(new Date(String(r['받은 시각']).slice(0, 10) + 'T00:00:00'))) / 864e5);
     if (r['분류'] === '확인 필요' && r['마감'] === '즉시' && age > 7) return;   // 오래된 안내는 보드에서 숨김
     leads.push({
-      when: String(r['받은 시각']), room: r['채팅방'], cls: r['분류'], due: String(r['마감']),
+      key: r['키'], when: String(r['받은 시각']), room: r['채팅방'], cls: r['분류'], due: String(r['마감']),
       text: String(r['원문']).replace(/\s+/g, ' ').slice(0, 140), status: r['상태'] || '준비 전',
       over: !!over, today: due === todayS, age: age, follow: String(r['후속']).split('\n').filter(String).length
     });
@@ -654,6 +654,27 @@ function getBoardData(refresh) {
     test: cfg('시험 모드') !== '꺼짐', url: ss.getUrl(), noDate: noDate,
     tasks: tasks, leads: leads
   };
+}
+
+/** 보드 버튼: 팀장 지시를 '처리함' 또는 '내 일 아님'으로 표시 */
+function markLead(key, action, memo) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.LEAD);
+  if (!sh || sh.getLastRow() < 2) throw new Error('팀장지시 탭이 비어 있습니다.');
+  const H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, H.length).getValues();
+  const i = vals.map(function (r) { return r[H.indexOf('키')]; }).indexOf(key);
+  if (i < 0) throw new Error('해당 줄을 찾지 못했습니다. 시트에서 지금 가져오기 후 다시 해 주세요.');
+  const row = i + 2, now = stamp(new Date());
+  if (action === 'notmine') {
+    sh.getRange(row, H.indexOf('내 일?') + 1).setValue('아님');
+  } else {
+    sh.getRange(row, H.indexOf('상태') + 1).setValue('증빙 확인 완료');
+    if (memo) sh.getRange(row, H.indexOf('메모') + 1).setValue(memo);
+    ensureSheet(TAB.REC, REC_H).appendRow([now, key, String(vals[i][H.indexOf('원문')]).replace(/\s+/g, ' ').slice(0, 40),
+      String(vals[i][H.indexOf('마감')]).slice(0, 10), '증빙 확인 완료', memo || '', '', '', '보드에서 SV 직접 확인 ' + now]);
+  }
+  log('보드', (action === 'notmine' ? '내 일 아님' : '처리함') + ' · ' + String(vals[i][H.indexOf('받은 시각')]));
+  return true;
 }
 
 function leadItems() {
