@@ -410,7 +410,7 @@ function fetchChat() {
         const key = (m.thread && m.thread.name) || m.name;
         if (byKey[key] !== undefined) {            // 같은 스레드의 후속 글 → 같은 줄에 붙임
           const row = table.rows[byKey[key]];
-          if (String(row['후속']).indexOf(m.createTime) >= 0) return;
+          if (String(row['후속']).indexOf(m.createTime) >= 0 || row['받은 시각'] === kst(m.createTime)) return;   // 이미 넣은 글
           row['후속'] = (row['후속'] ? row['후속'] + '\n' : '') + '[' + kst(m.createTime) + (ctx.leaders.indexOf(sender) >= 0 ? ' 팀장' : '') + '] ' + text + ' {' + m.createTime + '}';
           row['최근 시각'] = kst(m.createTime);
           if (ctx.leaders.indexOf(sender) >= 0) {
