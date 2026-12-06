@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '1단계 v0.3';
+const VERSION = '1단계 v0.4';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그'
@@ -194,7 +194,10 @@ function groupRows(tab, rows) {
 }
 
 function isHeader(b, c) {
-  return /^(기한|마감|일정|주기)$/.test(b) && /^(업무|업무명|업무 내용|내용|구분)$/.test(c);
+  if (/^(마감\s*기한|기한|마감|일정|주기)$/.test(b) && /^(업무|업무명|업무 내용|업무\s*지침|내용|구분|)$/.test(c)) return true;
+  if (/^업무\s*지침$/.test(c) && !b) return true;
+  if (/^(일별|주별|월별|분기별|반기별|연도별)\s*업무$/.test(b) && !c) return true;
+  return false;
 }
 
 function writeTasks(tasks) {
@@ -211,14 +214,13 @@ function writeTasks(tasks) {
     const prev = byKey[t.key] || {};
     const period = guessPeriod(t.tab, t.b, t.c);
     const text = [t.b, t.c].concat(t.d, t.e).join(' ');
-    let rule = prev['마감규칙'], src = prev['규칙 출처'];
-    if (!rule || (src === '자동 추정' && prev['기한(B)'] !== t.b)) { rule = guessRule(period, t.b); src = '자동 추정'; }
+    const mine = prev['규칙 출처'] === '내가 수정';   // 내가 고친 줄은 마감규칙·종류·기록형·알림을 그대로 둠
     const r = {
       '키': t.key, '탭': t.tab, '시작행': t.row, '기한(B)': t.b, '업무명(C)': t.c,
       '세부 단계(D)': t.d.join('\n'), '확인(E)': t.e.join('\n'), '주기': period,
-      '마감규칙': rule, '규칙 출처': src,
-      '종류': prev['종류'] || guessKind(text), '기록형': prev['기록형'] || guessRecordType(text),
-      '알림': prev['알림'] || (['월', '분기', '반기', '연'].indexOf(period) >= 0 ? 'Y' : 'N'),
+      '마감규칙': mine ? prev['마감규칙'] : guessRule(period, t.b), '규칙 출처': mine ? '내가 수정' : '자동 추정',
+      '종류': mine ? prev['종류'] : guessKind(text), '기록형': mine ? prev['기록형'] : guessRecordType(text),
+      '알림': mine ? prev['알림'] : (['월', '분기', '반기', '연'].indexOf(period) >= 0 ? 'Y' : 'N'),
       '메모': prev['메모'] || '', '가져온 시각': now
     };
     const info = taskInfo(r, today, H, done);
@@ -255,24 +257,28 @@ function guessPeriod(tab, b, c) {
 function guessRule(period, b) {
   const t = String(b || '').replace(/\s+/g, ' ');
   if (/수령|접수\s*후|받은\s*후/.test(t)) return '수령일 대기';
-  const range = t.match(/(\d{1,2})\s*[~∼\-]\s*(\d{1,2})\s*일/);
+  if (/이내|경과|포함/.test(t) && !/매월|매년|익월|당월/.test(t)) return '날짜 없음';   // "청구일 포함 3일" 같은 상대 기한
+  const range = t.match(/(\d{1,2})\s*일?\s*[~∼\-]\s*(\d{1,2})\s*일/);
   const md = t.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
-  const end = /말일|월말/.test(t);
+  const monthOnly = t.match(/(\d{1,2})\s*월(?!\s*\d)/);
+  const end = /말일|월말|마지막/.test(t);
+  const after = /익월|다음\s*달/.test(t);
   const day = t.match(/(\d{1,2})\s*일/);
   if (period === '월') {
     if (range) return '매월 ' + (+range[1]) + '~' + (+range[2]) + '일';
-    if (end) return '매월 말일';
+    if (/말일|월말/.test(t)) return '매월 말일';
     if (day) return '매월 ' + (+day[1]) + '일';
   }
-  if (period === '분기') {
-    if (end) return '매년 3,6,9,12월 말일';
-    if (day) return '매년 1,4,7,10월 ' + (+day[1]) + '일';
+  if (period === '분기' || period === '반기') {
+    const endM = period === '분기' ? '3,6,9,12' : '6,12';
+    const nextM = period === '분기' ? '1,4,7,10' : '1,7';
+    if (day) return '매년 ' + (after ? nextM : endM) + '월 ' + (+day[1]) + '일';
+    if (end || after) return '매년 ' + (after ? nextM : endM) + '월 말일';
   }
-  if (period === '반기') {
-    if (end) return '매년 6,12월 말일';
-    if (day) return '매년 1,7월 ' + (+day[1]) + '일';
+  if (period === '연') {
+    if (md) return '매년 ' + (+md[1]) + '월 ' + (+md[2]) + '일';
+    if (monthOnly) return '매년 ' + (+monthOnly[1]) + '월 말일';
   }
-  if (period === '연' && md) return '매년 ' + (+md[1]) + '월 ' + (+md[2]) + '일';
   if (period === '주') { const w = t.match(/([월화수목금])요일/); if (w) return '매주 ' + w[1]; }
   if (period === '일') { const tm = t.match(/\d{1,2}:\d{2}/); return '매일' + (tm ? ' ' + tm[0] : ''); }
   return '날짜 없음';
