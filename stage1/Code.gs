@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '1단계 v0.8';
+const VERSION = '1단계 v0.9';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그'
@@ -27,6 +27,7 @@ const SETTINGS = [
   ['내 호칭', '', '채팅에서 나를 부르는 말. 여러 개는 쉼표 (예: 이름, 이름님)'],
   ['강동 키워드', '강동', '쉼표로 구분'],
   ['지시 키워드', '부탁,해 주세요,해주세요,해줘,까지,요청,제출,올려,회신,확인 바랍니다,필수,마감', '쉼표로 구분'],
+  ['제외 키워드', '참고,고생,감사,수고,축하,ㅎㅎ,ㅋㅋ', '지시 키워드 없이 이 말만 있으면 참고로 분류']
   ['강한 알람 간격(시간)', '1', '1 또는 2'],
   ['미리 알림 ① SV 혼자(영업일)', '5', ''],
   ['미리 알림 ② 센터장 필요(영업일)', '10', ''],
@@ -140,6 +141,7 @@ function listRecentSenders() {
 
 // ───────────────────────── 지금 가져오기 ─────────────────────────
 function fetchNow() {
+  ensureSettings();
   const msgs = [];
   [['업무', fetchTasks], ['채팅', fetchChat]].forEach(function (p) {
     try { msgs.push(p[0] + ': ' + p[1]()); } catch (e) { msgs.push(p[0] + ' 실패: ' + e.message); log(p[0] + ' 실패', e.message); }
@@ -148,7 +150,17 @@ function fetchNow() {
 }
 
 /** 채팅을 최근 7일치부터 다시 읽기 (이미 있는 줄은 그대로, 같은 스레드는 합쳐짐) */
+/** 새 버전에서 추가된 설정 줄을 설정 탭 끝에 채워 넣음 */
+function ensureSettings() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.SET);
+  if (!sh) return;
+  const have = sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return r[0]; }) : [];
+  SETTINGS.forEach(function (row) { if (have.indexOf(row[0]) < 0 && row[0] !== '알림 시작일') sh.appendRow(row); });
+  cfg.map = null;
+}
+
 function resetChatRead() {
+  ensureSettings();
   const ui = SpreadsheetApp.getUi();
   const ok = ui.alert('채팅 다시 읽기', '팀장지시 탭을 비우고 최근 7일치를 처음부터 다시 읽습니다. (상태·메모에 적은 내용도 지워집니다) 진행할까요?', ui.ButtonSet.YES_NO);
   if (ok !== ui.Button.YES) return;
@@ -411,7 +423,8 @@ function fetchChat() {
   table.rows.forEach(function (r, i) { byKey[r['키']] = i; if (r['스레드']) byThread[r['스레드']] = i; });
   const ctx = {
     leaders: leaders, me: cfg('내 사용자ID') ? userId(cfg('내 사용자ID')) : '', nick: splitList(cfg('내 호칭')),
-    gd: splitList(cfg('강동 키워드')), kw: splitList(cfg('지시 키워드'))
+    gd: splitList(cfg('강동 키워드')), kw: splitList(cfg('지시 키워드')),
+    ex: splitList(cfg('제외 키워드') || '참고,고생,감사,수고,축하,ㅎㅎ,ㅋㅋ')
   };
   let added = 0, merged = 0;
   listSpaces().filter(function (s) { return !s.lastActiveTime || s.lastActiveTime > last; }).forEach(function (s) {
@@ -438,8 +451,8 @@ function fetchChat() {
           return;
         }
         if (!isLeader) return;
-        const cls = classify(s, m, text, ctx);
         const dl = parseDeadline(text, new Date(m.createTime));
+        const cls = classify(s, m, text, ctx, dl);
         const row = {
           '키': m.name, '받은 시각': kst(m.createTime), '채팅방': spaceLabel(s), '분류': cls, '원문': text,
           '마감': dl.label, '마감 근거': dl.evidence, '상태': cls === '참고' ? '' : '준비 전', '내 일?': '',
@@ -462,15 +475,19 @@ function fetchChat() {
   return '새 ' + added + '건, 후속 ' + merged + '건';
 }
 
-function classify(s, m, text, ctx) {
+function classify(s, m, text, ctx, dl) {
+  const has = function (list) { return list.some(function (k) { return k && text.indexOf(k) >= 0; }); };
   const anns = m.annotations || [];
   const mentionMe = anns.some(function (a) {
     return a.type === 'USER_MENTION' && a.userMention && a.userMention.user && ctx.me && a.userMention.user.name === ctx.me;
-  }) || ctx.nick.some(function (n) { return n && text.indexOf(n) >= 0; });
+  }) || has(ctx.nick);
   const mentionAll = anns.some(function (a) { return a.type === 'USER_MENTION' && a.userMention && a.userMention.user && a.userMention.user.name === 'users/all'; }) || /@(all|모두|전체)/i.test(text);
-  if (s.spaceType === 'DIRECT_MESSAGE' || mentionMe) return '지시 후보';
-  if (ctx.gd.some(function (k) { return k && text.indexOf(k) >= 0; })) return '지시 후보';
-  if (mentionAll || ctx.kw.some(function (k) { return k && text.indexOf(k) >= 0; })) return '확인 필요';
+  const kw = has(ctx.kw);
+  const directive = kw || (dl && dl.date && !has(ctx.ex));     // 시키는 말 또는 마감이 있음
+  const toMe = s.spaceType === 'DIRECT_MESSAGE' || mentionMe || has(ctx.gd);
+  if (toMe && directive) return '지시 후보';
+  if (toMe) return has(ctx.ex) ? '참고' : '확인 필요';          // 나에게 온 정보·안내
+  if (directive && (mentionAll || kw)) return '확인 필요';      // 팀 전체 공지
   return '참고';
 }
 
@@ -621,11 +638,13 @@ function getBoardData(refresh) {
   (lsh ? readTable(lsh).rows : []).forEach(function (r) {
     if (r['분류'] === '참고' || r['내 일?'] === '아님' || DONE.indexOf(r['상태']) >= 0) return;
     const due = String(r['마감']).slice(0, 10);
-    const over = r['마감'] === '즉시' ? String(r['받은 시각']).slice(0, 10) < todayS : (due && due < todayS);
+    const over = r['마감'] !== '즉시' && due && due < todayS;
+    const age = Math.round((today - d0(new Date(String(r['받은 시각']).slice(0, 10) + 'T00:00:00'))) / 864e5);
+    if (r['분류'] === '확인 필요' && r['마감'] === '즉시' && age > 7) return;   // 오래된 안내는 보드에서 숨김
     leads.push({
       when: String(r['받은 시각']), room: r['채팅방'], cls: r['분류'], due: String(r['마감']),
       text: String(r['원문']).replace(/\s+/g, ' ').slice(0, 140), status: r['상태'] || '준비 전',
-      over: !!over, today: due === todayS, follow: String(r['후속']).split('\n').filter(String).length
+      over: !!over, today: due === todayS, age: age, follow: String(r['후속']).split('\n').filter(String).length
     });
   });
   leads.sort(function (a, b) { return (b.over - a.over) || (b.today - a.today) || (a.when < b.when ? 1 : -1); });
@@ -645,7 +664,7 @@ function leadItems() {
     return r['분류'] !== '참고' && r['내 일?'] !== '아님' && DONE.indexOf(r['상태']) < 0;
   }).map(function (r) {
     const due = String(r['마감']).slice(0, 10);
-    const over = r['마감'] === '즉시' ? String(r['받은 시각']).slice(0, 10) < today : (due && due < today);
+    const over = r['마감'] !== '즉시' && due && due < today;
     return { when: r['받은 시각'], room: r['채팅방'], cls: r['분류'], due: r['마감'], todayDue: due === today, over: over, receivedToday: String(r['받은 시각']).slice(0, 10) === today };
   });
 }

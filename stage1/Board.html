@@ -94,7 +94,7 @@ function taskCard(t, cls){
 }
 
 function leadCard(l, cls){
-  const when = l.over ? '마감 지남' : l.today ? '오늘 마감' : (l.due === '즉시' ? '즉시' : l.due + '까지');
+  const when = l.over ? '마감 지남' : l.today ? '오늘 마감' : (l.due === '즉시' ? '기한 없음' + (l.age > 0 ? ' · ' + l.age + '일 전' : ' · 오늘') : l.due + '까지');
   return '<div class="card ' + cls + '"><div class="top"><span class="when" style="color:var(--violet)">' + esc(when) + '</span>' +
     '<span class="what">' + esc(l.room) + '</span><span class="st">' + esc(l.status) + '</span></div>' +
     '<div class="quote">' + esc(l.text) + (l.text.length >= 140 ? '…' : '') + '</div>' +
