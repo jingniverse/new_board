@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '1단계 v0.7';
+const VERSION = '1단계 v0.8';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그'
@@ -561,14 +561,80 @@ function collectItems() {
     if (r['알림'] !== 'Y') return;
     const info = taskInfo(r, today, H, done);
     if (!info.section) return;
-    const tags = [];
-    if (info.due) tags.push('[마감 D-' + Math.round((info.due - today) / 864e5) + ']');
-    if (r['종류'] === '②') tags.push('[센터장]');
-    if (r['기록형'] === '외부') tags.push('[외부 기록]');
-    if (r['종류'] === '②' || r['종류'] === '③' || String(r['세부 단계(D)']).split('\n').filter(String).length >= 4) tags.push('[오래 걸림]');
-    items.push({ name: r['업무명(C)'] || r['기한(B)'] || r['키'], due: info.due, raw: info.raw, section: info.section, level: info.level, reason: info.reason, tags: tags.join(' ') });
+    items.push({ name: taskName(r), due: info.due, raw: info.raw, section: info.section, level: info.level, reason: info.reason, tags: tagsOf(r, info, today).map(function (t) { return '[' + t + ']'; }).join(' ') });
   });
   return items;
+}
+
+function taskName(r) { return String(r['업무명(C)'] || r['기한(B)'] || r['키']).split('\n')[0]; }
+
+function tagsOf(r, info, today) {
+  const tags = [];
+  if (info.due) { const dn = Math.round((info.due - today) / 864e5); tags.push(dn < 0 ? '마감 ' + (-dn) + '일 지남' : '마감 D-' + dn); }
+  if (r['종류'] === '②') tags.push('센터장');
+  if (r['기록형'] === '외부') tags.push('외부 기록');
+  if (r['종류'] === '②' || r['종류'] === '③' || String(r['세부 단계(D)']).split('\n').filter(String).length >= 4) tags.push('오래 걸림');
+  return tags;
+}
+
+// ───────────────────────── 현황 보드 (웹 화면) ─────────────────────────
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Board')
+    .setTitle('알리미 현황')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/** 보드에 보여 줄 데이터. refresh=true면 원본·채팅을 먼저 새로 읽음 */
+function getBoardData(refresh) {
+  if (refresh) { safe('업무', fetchTasks); safe('채팅', fetchChat); }
+  const ss = SpreadsheetApp.getActive();
+  const H = holidays(), done = loadDone(), today = d0(new Date());
+  const tasks = [];
+  let noDate = 0;
+  const tsh = ss.getSheetByName(TAB.TASK);
+  (tsh ? readTable(tsh).rows : []).forEach(function (r) {
+    if (r['알림'] !== 'Y') return;
+    const info = taskInfo(r, today, H, done);
+    if (!info.due) { noDate++; return; }
+    let lane;
+    if (info.label.indexOf('완료') >= 0) lane = 'done';
+    else if (info.level === 'strong' || info.section === '오늘 마감' || info.section === '놓침') lane = 'now';
+    else if (info.section === '오늘 시작' || info.section === '진행 중') lane = 'prep';
+    else if (info.start && info.start - today <= 14 * 864e5) lane = 'soon';
+    else return;
+    if (lane === 'done' && info.due - today > 45 * 864e5) return;
+    tasks.push({
+      lane: lane, name: taskName(r), tab: r['탭'], key: r['키'],
+      due: ymd(info.due) + '(' + WD[info.due.getDay()] + ')',
+      shifted: info.raw && ymd(info.raw) !== ymd(info.due) ? ymd(info.raw) : '',
+      start: info.start ? ymd(info.start) + '(' + WD[info.start.getDay()] + ')' : '',
+      dn: Math.round((info.due - today) / 864e5),
+      reason: info.reason || (lane === 'soon' ? '시작일에 알려 드림' : ''),
+      strong: info.level === 'strong', tags: tagsOf(r, info, today), rule: r['마감규칙']
+    });
+  });
+  tasks.sort(function (a, b) { return a.dn - b.dn; });
+
+  const leads = [];
+  const lsh = ss.getSheetByName(TAB.LEAD);
+  const todayS = ymd(today);
+  (lsh ? readTable(lsh).rows : []).forEach(function (r) {
+    if (r['분류'] === '참고' || r['내 일?'] === '아님' || DONE.indexOf(r['상태']) >= 0) return;
+    const due = String(r['마감']).slice(0, 10);
+    const over = r['마감'] === '즉시' ? String(r['받은 시각']).slice(0, 10) < todayS : (due && due < todayS);
+    leads.push({
+      when: String(r['받은 시각']), room: r['채팅방'], cls: r['분류'], due: String(r['마감']),
+      text: String(r['원문']).replace(/\s+/g, ' ').slice(0, 140), status: r['상태'] || '준비 전',
+      over: !!over, today: due === todayS, follow: String(r['후속']).split('\n').filter(String).length
+    });
+  });
+  leads.sort(function (a, b) { return (b.over - a.over) || (b.today - a.today) || (a.when < b.when ? 1 : -1); });
+
+  return {
+    now: stamp(new Date()), today: todayS + '(' + WD[today.getDay()] + ')', version: VERSION,
+    test: cfg('시험 모드') !== '꺼짐', url: ss.getUrl(), noDate: noDate,
+    tasks: tasks, leads: leads
+  };
 }
 
 function leadItems() {
