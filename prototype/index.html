@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>강동1호점 SV 보고 보드 — 시안 (가상 데이터)</title>
+<style>
+:root{
+  --bg:#f6f7f9;--card:#fff;--ink:#1f2937;--sub:#6b7280;--line:#e5e7eb;--accent:#2563eb;
+  --nr-bg:#f3f4f6;--nr:#4b5563;--wt-bg:#fef3c7;--wt:#92400e;--ck-bg:#ffedd5;--ck:#9a3412;
+  --ok-bg:#dcfce7;--ok:#166534;--na-bg:#f9fafb;--na:#9ca3af;--bad:#b91c1c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit}
+.wrap{max-width:520px;margin:0 auto;padding:0 10px 60px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 6px;border-bottom:1px solid var(--line)}
+.hrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.hdate{font-weight:700;font-size:17px}
+.hmeta{font-size:12px;color:var(--sub);text-align:right}
+.badge-demo{display:inline-block;font-size:11px;background:#eef2ff;color:#3730a3;border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:middle}
+.tabs{display:flex;gap:6px;margin-top:8px}
+.tab{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 4px;font-size:14px;cursor:pointer}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tab .n{display:inline-block;min-width:18px;border-radius:9px;background:#ef4444;color:#fff;font-size:11px;padding:0 5px;margin-left:3px}
+.lanes{display:flex;gap:5px;overflow-x:auto;margin-top:8px;padding-bottom:2px}
+.lanes button{flex:none;border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 10px;font-size:12px;cursor:pointer}
+.lanes button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+details.demo{margin-top:8px;background:#fff;border:1px dashed #c7d2fe;border-radius:8px;padding:4px 10px;font-size:13px}
+details.demo summary{cursor:pointer;color:#3730a3;font-weight:600}
+.demo .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.demo .row b{min-width:62px;font-weight:600}
+.demo input,.demo select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px}
+.mini{border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 8px;font-size:12px;cursor:pointer}
+.mini.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+section{margin-top:14px}
+.sh{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin:0 2px 6px;font-size:15px}
+.sh small{font-weight:400;color:var(--sub);font-size:12px}
+.sh button{border:0;background:none;cursor:pointer;color:var(--accent);font-size:13px}
+.qbox{background:#fff;border:1px solid #fecaca;border-radius:10px;padding:8px 10px}
+.q{padding:7px 0;border-bottom:1px dashed var(--line)}
+.q:last-child{border-bottom:0}
+.qt{font-size:14px}
+.qt .qc{display:block;font-size:11px;color:var(--sub)}
+.qb{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.qbtn{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:4px 10px;font-size:13px;cursor:pointer}
+.qbtn.on{background:#1f2937;color:#fff;border-color:#1f2937}
+.card{scroll-margin-top:130px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}
+.card.b-nr{border-left-color:#9ca3af}.card.b-wt{border-left-color:#f59e0b}.card.b-ck{border-left-color:#f97316}.card.b-ok{border-left-color:#22c55e}.card.b-na{border-left-color:#e5e7eb;opacity:.8}
+.ch{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 10px;cursor:pointer}
+.l1{display:flex;gap:6px;align-items:baseline}
+.due{font-weight:700;white-space:nowrap}
+.sep{color:#d1d5db}
+.ttl{flex:1;font-weight:600}
+.car{color:var(--sub);font-size:12px}
+.l2{margin-top:2px;font-size:14px;color:#111827}
+.l3{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.st,.chip{font-size:11.5px;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.st.s-nr{background:var(--nr-bg);color:var(--nr)}.st.s-wt{background:var(--wt-bg);color:var(--wt)}.st.s-ck{background:var(--ck-bg);color:var(--ck)}.st.s-ok{background:var(--ok-bg);color:var(--ok)}.st.s-na{background:var(--na-bg);color:var(--na);border:1px solid var(--line)}
+.chip{border:1px solid var(--line);color:#374151;background:#fff}
+.chip.wait{border-color:#fcd34d;color:#92400e}
+.chip.svsup{border-color:#a5b4fc;color:#3730a3;background:#eef2ff}
+.chip.conf{border-color:#fca5a5;color:var(--bad);background:#fef2f2}
+.cb{border-top:1px solid var(--line);padding:6px 12px 10px;font-size:14px}
+.cb h4{margin:10px 0 3px;font-size:12.5px;color:var(--sub);font-weight:600}
+.cb ol,.cb ul{margin:0;padding-left:0;list-style:none}
+.cb li{padding:2px 0;display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}
+.ic{width:14px;text-align:center;flex:none}
+.ic.ok{color:#16a34a}.ic.claim{color:#d97706}.ic.no{color:#9ca3af}.ic.na{color:#9ca3af}.ic.lock{color:#cbd5e1}.ic.bad{color:var(--bad)}
+.lk{font-size:11px;border:1px solid var(--line);border-radius:3px;padding:0 4px;color:#4b5563;white-space:nowrap}
+.ev{font-size:11px;border-radius:3px;padding:0 5px;white-space:nowrap}
+.ev.e-doc{background:#ecfdf5;color:#047857}.ev.e-sv{background:#eff6ff;color:#1d4ed8}.ev.e-claim{background:#fffbeb;color:#b45309;border:1px dashed #f59e0b}.ev.e-na{background:#f3f4f6;color:#6b7280}
+.note{background:#f8fafc;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12.5px;color:#374151;margin:6px 0}
+.warn{background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;padding:6px 8px;font-size:13px;margin:6px 0}
+.src{display:block;width:100%;text-align:left;border:0;background:none;padding:2px 0;color:var(--accent);font-size:13px;cursor:pointer;text-decoration:underline dotted}
+table.t{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:4px 3px;text-align:left;vertical-align:top}
+table.t th{color:var(--sub);font-weight:600;font-size:12px}
+table.t td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.unk{color:var(--ck);font-weight:600}
+.okc{color:#16a34a}.badc{color:var(--bad)}
+.incard-q{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:2px 8px;margin:8px 0}
+.stepper{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.sp{font-size:12px;border:1px solid var(--line);border-radius:12px;padding:1px 8px;background:#fff}
+.sp.ok{background:var(--ok-bg);border-color:#86efac}.sp.claim{background:#fffbeb;border-color:#fcd34d}.sp.na{color:var(--na)}
+.more{display:block;width:100%;border:1px dashed #cbd5e1;background:#fff;border-radius:8px;padding:7px;color:var(--accent);cursor:pointer;font-size:13px}
+.sumline{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:#fff;padding:7px 10px;font-size:13.5px;cursor:pointer}
+.sumline:last-child{border-bottom:0}
+.sumwrap{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sumline .sd{font-weight:700;margin-right:6px}
+.empty{color:var(--sub);font-size:13px;padding:8px 4px}
+.tl{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px}
+.tlr{display:flex;align-items:center;gap:6px;margin:3px 0}
+.tlr .lb{width:86px;flex:none;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cells{flex:1;display:flex;gap:1px}
+.cells i{flex:1;height:14px;background:#f3f4f6;border-radius:1px;font-style:normal;font-size:8px;line-height:14px;text-align:center;color:#6b7280}
+.cells i.p{background:#e0e7ff}.cells i.a{background:#fdba74}.cells i.d{background:#1f2937;color:#fff}.cells i.m{background:#cbd5e1}.cells i.d2{background:#dc2626;color:#fff}
+.cells i.today{outline:2px solid var(--accent);outline-offset:-1px}
+.cells.hd i{background:none;height:12px;font-size:9px}
+.legend{font-size:11.5px;color:var(--sub);display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.legend span i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+.mf{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.grp{font-size:13px;font-weight:700;color:#374151;margin:12px 2px 6px}
+details.rules{margin-top:22px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:13px}
+details.rules summary{cursor:pointer;font-weight:600}
+details.rules li{margin:3px 0}
+details.hist summary{cursor:pointer;font-size:12.5px;color:var(--sub);margin-top:10px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:20}
+#toast.on{opacity:.95}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+/* =========================================================
+   강동1호점 SV 보고 보드 — 클릭 가능한 시안
+   · 모든 데이터는 가상입니다. 원본 시트·채팅·전산에 연결하지 않습니다.
+   · 사용자가 누른 답변만 이 브라우저(localStorage)에 저장합니다.
+   ========================================================= */
+
+// ---------- 날짜 도구 ----------
+const pad = n => String(n).padStart(2, '0');
+const D = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const iso = dt => dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate());
+const addDays = (s, n) => { const d = D(s); d.setDate(d.getDate() + n); return iso(d); };
+const isWE = s => { const w = D(s).getDay(); return w === 0 || w === 6; };
+const bizBack = (s, n) => { let d = s, c = 0; while (c < n) { d = addDays(d, -1); if (!isWE(d)) c++; } return d; };
+const diffDays = (a, b) => Math.round((D(b) - D(a)) / 864e5);
+const md = s => (+s.slice(5, 7)) + '/' + (+s.slice(8, 10));
+const wd = s => '일월화수목금토'[D(s).getDay()];
+const lastDay = (y, m) => iso(new Date(y, m, 0));
+const lastBiz = (y, m) => { const d = new Date(y, m, 0); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1); return iso(d); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const won = n => n.toLocaleString('ko-KR');
+
+// ---------- 상태 저장 ----------
+const KEY = 'svboard-sian-v1';
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+const S = Object.assign({ date: '2026-12-16', time: '09:30', lane: 'all', tab: 'today', mf: 'all', answers: {} }, load());
+S.open = {}; S.sec = {}; S.moreNow = false;
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ date: S.date, time: S.time, lane: S.lane, tab: S.tab, mf: S.mf, answers: S.answers })); } catch (e) {} }
+const A = k => S.answers[k];
+const AT = k => S.answers[k + '@'];
+const AD = k => S.answers[k + '#'];
+const stampNow = () => md(S.date) + ' ' + S.time;
+function setA(k, v) { S.answers[k] = v; S.answers[k + '@'] = stampNow(); S.answers[k + '#'] = S.date; }
+function clearA(k) { delete S.answers[k]; delete S.answers[k + '@']; delete S.answers[k + '#']; }
+const evSV = k => 'sv:SV 직접 확인 (' + (AT(k) || stampNow()) + ')';
+
+const STAT = { notready: ['준비 전', 'nr'], waiting: ['자료 대기', 'wt'], check: ['확인 필요', 'ck'], done: ['증빙 확인 완료', 'ok'], na: ['해당 없음', 'na'] };
+const LANE = { sv: 'SV', prep: 'SV작성→센터장 인쇄', director: '센터장 직접', approval: '승인 대기' };
+const ICON = { ok: '●', claim: '◐', no: '○', na: '–', lock: '⊘', bad: '✖' };
+
+// =========================================================
+// 카드 정의 (가상 데이터)
+// =========================================================
+
+// 1) 강동 구인현황 — 일별, 09:00~10:00 확인, 10:00 보고
+const CH = [['희망이음', 'sv'], ['고용24', 'sv'], ['케어파트너', 'dir'], ['당근', 'dir'], ['요양나라', 'dir']];
+const APPL = [ // 가상 지원자
+  { n: '지원자 1', ch: '고용24', st: '면접 예정', why: '–', next: '12/17 14:00 면접 (센터장)' },
+  { n: '지원자 2', ch: '희망이음', st: '미진행', why: '근무지역 불일치', next: '종결' },
+  { n: '지원자 3', ch: '요양나라', st: '연락 대기', why: '–', next: '센터장 통화 후 면접 일정' },
+];
+function recState() {
+  const d = S.date, k = 'rec:' + d, st = {};
+  CH.forEach(([n]) => st[n] = A(k + ':' + n));
+  const chOk = n => { const w = CH.find(c => c[0] === n)[1]; return w === 'sv' ? st[n] === 'ok' : st[n] === 'reply'; };
+  return { k, st, chOk,
+    svLeft: CH.filter(c => c[1] === 'sv' && st[c[0]] !== 'ok').map(c => c[0]),
+    dirNo: CH.filter(c => c[1] === 'dir' && st[c[0]] !== 'reply').map(c => c[0]),
+    dirPending: CH.filter(c => c[1] === 'dir' && !st[c[0]]).map(c => c[0]),
+    reported: A(k + ':report') === 'sent' };
+}
+function recReport() {
+  const r = recState();
+  const lines = ['[강동 구인현황 ' + md(S.date) + ' 10:00]'];
+  CH.forEach(([n, w]) => {
+    let s = r.chOk(n) ? '확인' : (w === 'sv' ? '미확인 (SV 미조회)' : (r.st[n] === 'none' ? '미확인 (센터장 회신 없음)' : '미확인'));
+    lines.push('- ' + n + ': ' + s);
+  });
+  APPL.forEach(a => {
+    if (r.chOk(a.ch)) lines.push('- ' + a.n + ' (' + a.ch + '): ' + a.st + (a.why !== '–' ? ' — ' + a.why : '') + ' / 다음: ' + a.next);
+    else lines.push('- ' + a.ch + ' 지원자: 미확인');
+  });
+  return lines.join('\n');
+}
+function cRecruit() {
+  const d = S.date, t = S.time, r = recState(), k = r.k;
+  const base = { id: 'rec', title: '강동 구인현황 보고', cycle: 'day', lane: 'director', mode: 'do', dueDate: d, dueTime: '10:00', dueLabel: '10:00', prepStart: d,
+    sources: ['강동 일별 탭 · 구인현황 행 (가상 위치)', '팀장 지시 메시지 — 09:00~10:00 확인 · 10:00 보고 (가상)'],
+    tl: { marks: 'weekdays' } };
+  if (isWE(d)) return Object.assign(base, { status: 'na', next: '주말 — 시안 가정상 해당 없음', steps: [],
+    evidence: [{ t: '해당 없음 근거', st: 'na', ev: 'na:시안 가정: 주말 미운영 (실제 기준 미확인)' }], exceptions: [], questions: [] });
+  let status, next;
+  if (r.reported) { status = 'done'; next = '보고 완료'; }
+  else if (t < '09:00') { status = 'notready'; next = '09:00부터 희망이음·고용24 확인'; }
+  else if (r.svLeft.length) { status = 'check'; next = r.svLeft.join('·') + ' 직접 확인'; }
+  else if (r.dirPending.length && t < '09:50') { status = 'check'; next = '센터장에 ' + r.dirPending.length + '개 채널 회신 요청'; }
+  else if (r.dirNo.length) { status = 'check'; next = '회신 없는 ' + r.dirNo.length + '개는 미확인으로 보고'; }
+  else { status = 'check'; next = '10:00 보고 보내기 (문안 복사)'; }
+  // 결정 3: 일별 업무는 마감 1시간 전(09:00)까지 센터장 회신이 없으면 SV 지원 전환
+  const svSupport = !r.reported && t >= '09:00' && r.dirNo.length > 0;
+  const questions = [];
+  if (!r.reported && (t >= '09:50' || (!r.svLeft.length && !r.dirPending.length))) {
+    const okList = CH.filter(c => r.chOk(c[0])).map(c => c[0]);
+    questions.push({ key: k + ':report', text: '구인현황: ' + (okList.length ? okList.join('·') + ' 확인. ' : '') + (r.dirNo.length || r.svLeft.length ? r.svLeft.concat(r.dirNo).join('·') + '만 미확인. ' : '') + '10:00 보고를 보냈나요?', opts: [['보냄', 'sent'], ['아직', 'notyet']] });
+  }
+  const chRows = CH.map(([n, w]) => {
+    const v = r.st[n];
+    let state, btns;
+    if (w === 'sv') {
+      state = v === 'ok' ? '<span class="okc">● ' + esc(AT(k + ':' + n)) + ' 확인</span>' : '<span class="unk">○ 미조회</span>';
+      btns = '<button class="qbtn ' + (v === 'ok' ? 'on' : '') + '" data-a="' + k + ':' + n + '" data-v="ok">확인함</button>';
+    } else {
+      state = v === 'reply' ? '<span class="okc">● 회신 ' + esc(AT(k + ':' + n)) + '</span>' : v === 'none' ? '<span class="unk">○ 회신 없음 → 미확인</span>' : '<span class="unk">○ 회신 대기</span>';
+      btns = '<button class="qbtn ' + (v === 'reply' ? 'on' : '') + '" data-a="' + k + ':' + n + '" data-v="reply">회신 받음</button> <button class="qbtn ' + (v === 'none' ? 'on' : '') + '" data-a="' + k + ':' + n + '" data-v="none">회신 없음</button>';
+    }
+    return '<tr><td>' + n + '<br><span class="lk">' + (w === 'sv' ? 'SV 직접' : '센터장') + '</span></td><td>' + state + '<div class="qb">' + btns + '</div></td></tr>';
+  }).join('');
+  const apRows = APPL.map(a => r.chOk(a.ch)
+    ? '<tr><td>' + a.n + '<br><span class="lk">' + a.ch + '</span></td><td>' + a.st + '</td><td>' + a.why + '</td><td>' + a.next + '</td></tr>'
+    : '<tr><td>' + a.ch + ' 지원자</td><td colspan="3" class="unk">미확인 (채널 미확인 — 추측해서 채우지 않음)</td></tr>').join('');
+  const extra = '<table class="t"><tr><th>채널</th><th>상태 · 시안 버튼</th></tr>' + chRows + '</table>'
+    + '<table class="t"><tr><th>지원자 (가상)</th><th>상태</th><th>미진행 사유</th><th>다음 행동</th></tr>' + apRows + '</table>'
+    + '<button class="qbtn" data-act="copyReport">보고 문안 복사 (미확인 그대로 표시)</button>';
+  return Object.assign(base, { status, next, svSupport, questions, extra,
+    steps: [
+      { t: '09:00~ 희망이음·고용24 직접 확인', lane: 'sv', st: r.svLeft.length ? 'no' : 'ok', ev: r.svLeft.length ? '' : evSV(k + ':고용24') },
+      { t: '케어파트너·당근·요양나라 센터장에게 확인', lane: 'director', st: !r.dirNo.length ? 'ok' : (r.dirPending.length ? 'no' : 'bad') },
+      { t: '지원자별 상태 · 미진행 사유 · 다음 행동만 정리', lane: 'sv', st: r.svLeft.length || r.dirPending.length ? 'no' : 'ok' },
+      { t: '10:00 보고 (미확인은 미확인으로)', lane: 'sv', st: r.reported ? 'ok' : 'no', ev: r.reported ? evSV(k + ':report') : '' },
+    ],
+    exceptions: ['09:50까지 센터장 회신 없음 → 해당 채널은 "미확인"으로 보고 (추측해서 채우지 않음)', '통화 내용 · 연락처는 보드에 넣지 않음 → 출처 링크로만', '센터장이 확인을 못 하겠다고 함 → SV 지원: 채널 확인 방법 안내 (대신 기록하지 않음)'],
+    evidence: [
+      { t: 'SV 직접 조회 2채널', st: r.svLeft.length ? 'no' : 'ok' },
+      { t: '센터장 회신 3채널', st: !r.dirNo.length ? 'ok' : r.dirPending.length ? 'no' : 'bad', ev: r.dirNo.length && !r.dirPending.length ? 'claim:회신 없음 채널은 미확인으로 보고' : '' },
+      { t: '10:00 보고 메시지', st: r.reported ? 'ok' : 'no', ev: r.reported ? evSV(k + ':report') : '' },
+    ],
+    history: hist([[k + ':report', '보고', { sent: '보냄', notyet: '아직' }]]) });
+}
+
+// 2) 팀장 수시 지시 — 계약 서류 서명본 (12/14 지시, 12/16 기한)
+function cLead1() {
+  const d = S.date; if (d < '2026-12-14') return null;
+  const k = 't1', sign = A(k + ':sign');
+  const claimSeen = d >= '2026-12-15';
+  const done = sign === 'yes';
+  return { id: 't1', title: '팀장 지시: 신규 계약 서류 서명본', cycle: 'adhoc', lane: 'director', mode: 'do',
+    dueDate: '2026-12-16', dueLabel: d === '2026-12-16' ? '오늘' : md('2026-12-16'),
+    status: done ? 'done' : 'waiting', waitSince: '2026-12-14',
+    next: done ? '서명본 확인 완료' : '서명본 수령 여부 센터장 확인',
+    questions: done ? [] : [{ key: k + ':sign', text: '계약 서류: ' + (claimSeen ? '센터장 "준비했습니다" 답글은 있음. ' : '') + '서명본 수령만 미확인. 서명본을 확인했나요?', opts: [['서명본 확인', 'yes'], ['아직', 'notyet']] }],
+    steps: [
+      { t: '서류 양식 미리 작성해 센터장에게 전달', lane: 'prep', st: 'ok', ev: 'doc:전달 메시지 12/14 (가상)' },
+      { t: '수급자·보호자 서명 받기', lane: 'director', st: done ? 'ok' : claimSeen ? 'claim' : 'no', ev: done ? evSV(k + ':sign') : claimSeen ? 'claim:채팅 "준비했습니다" — 서명본은 미확인' : '' },
+      { t: '서명본 스캔본 확인 · 보관', lane: 'sv', st: done ? 'ok' : 'no' },
+    ],
+    exceptions: ['센터장 부재로 서명 불가 → 팀장에게 일정 조정 보고 (SV 대리 서명 불가)', '"준비했습니다"만 있음 → 완료로 보지 않고 서명본 확인 요청'],
+    evidence: [{ t: '서명본', st: done ? 'ok' : 'no', ev: done ? evSV(k + ':sign') : claimSeen ? 'claim:주장만 있음' : '' }],
+    sources: ['팀장 지시 메시지 12/14 09:30 (가상 · 메시지 단위 링크)', '센터장 답글 12/15 17:10 (가상)'],
+    history: [['12/14 09:30', '팀장 지시 — 12/16까지 서명본']].concat(claimSeen ? [['12/15 17:10', '센터장 답글 "준비했습니다" → 주장만 있음']] : []).concat(hist([[k + ':sign', '서명본', { yes: '확인', notyet: '아직' }]])),
+    tl: { dues: ['2026-12-16'] } };
+}
+
+// 3) 팀장 즉시 지시 — 안전점검표 사진 회신 (12/16 09:10)
+function cLead2() {
+  const d = S.date; if (d < '2026-12-16' || (d === '2026-12-16' && S.time < '09:10')) return null;
+  const k = 't2', photo = A(k + ':photo'), reply = A(k + ':reply');
+  const done = reply === 'yes';
+  const qs = [];
+  if (photo !== 'yes') qs.push({ key: k + ':photo', text: '안전점검표 사진: 센터장에게서 받았나요?', opts: [['받음', 'yes'], ['아직', 'notyet']] });
+  else if (!done) qs.push({ key: k + ':reply', text: '안전점검표 사진: 사진은 받음. 팀장 회신만 미확인. 회신했나요?', opts: [['회신 확인', 'yes'], ['아직', 'notyet']] });
+  return { id: 't2', title: '팀장 지시: 12월 안전점검표 사진 회신', cycle: 'adhoc', lane: photo === 'yes' ? 'sv' : 'director', mode: 'do', immediate: true,
+    dueDate: '2026-12-16', dueLabel: '즉시', status: done ? 'done' : 'check',
+    next: done ? '회신 완료' : photo === 'yes' ? '팀장에게 사진 회신' : '센터장에게 사진 요청',
+    questions: qs,
+    steps: [
+      { t: '센터장 점검표 촬영 · 전달', lane: 'director', st: photo === 'yes' ? 'ok' : 'no', ev: photo === 'yes' ? evSV(k + ':photo') : '' },
+      { t: '팀장에게 회신', lane: 'sv', st: done ? 'ok' : 'no', ev: done ? evSV(k + ':reply') : '' },
+    ],
+    exceptions: ['점검표 미작성 → 작성은 센터장 사실확인 필요 (SV가 대신 체크하지 않음), 팀장에 지연 보고'],
+    evidence: [{ t: '팀장 회신 메시지', st: done ? 'ok' : 'no', ev: done ? evSV(k + ':reply') : '' }],
+    sources: ['팀장 지시 메시지 12/16 09:10 (가상)'],
+    history: [['12/16 09:10', '팀장 지시 — 즉시']].concat(hist([[k + ':photo', '사진 수령', { yes: '받음', notyet: '아직' }], [k + ':reply', '팀장 회신', { yes: '확인', notyet: '아직' }]])),
+    tl: { dues: ['2026-12-16'] } };
+}
+
+// 4) 월별 심사조정 — 15~20일, 강동 월별 B49:E71
+const AMT = { claim: 12480000, adj: -120000, fail: -50000, decided: 12310000, offset: 0, remit: 12310000, depSame: 12310000, depDiff: 12190000 };
+const adjDone = k => A(k + ':adj:filed') === 'yes' || A(k + ':adj:applied') === 'yes';
+function cAudit() {
+  const d = S.date, ym = d.slice(0, 7), M = +d.slice(5, 7), pm = M === 1 ? 12 : M - 1;
+  const ws = ym + '-15', due = ym + '-20', prep = bizBack(due, 5), svd = bizBack(due, 2), k = 'aud:' + ym;
+  const notice = A(k + ':notice'), match = A(k + ':match'), explain = A(k + ':explain'), lead = A(k + ':lead'), stored = A(k + ':stored');
+  const has = notice === 'yes';
+  const reconciled = has && (match === 'same' || (match === 'diff' && (explain === 'yes' || lead === 'yes')));
+  const escalated = has && match === 'diff' && explain === 'no' && lead !== 'yes';
+  const childOk = adjDone(k);
+  let status, next, lane = 'sv', waitSince = null; const qs = [];
+  if (!has && d < ws) { status = 'notready'; next = '통보서 수령 경로 · 대조표 양식 미리 준비'; }
+  else if (!has) { status = 'waiting'; waitSince = ws; next = '통보서 수령 여부 확인';
+    qs.push({ key: k + ':notice', text: pm + '월분 심사조정: 장기요양급여비용 심사지급통보서를 받았나요?', opts: [['받음', 'yes'], ['아직', 'no'], ['모름', 'unknown']] }); }
+  else if (!match || match === 'notyet') { status = 'check'; next = '통장 입금액 1건만 대조';
+    qs.push({ key: k + ':match', text: pm + '월분 심사조정: 통보서는 확인. 통장 입금액만 미확인. 두 금액이 같았나요?', opts: [['같음', 'same'], ['다름', 'diff'], ['아직 못 봄', 'notyet']] }); }
+  else if (match === 'diff' && !reconciled && !escalated) { status = 'check'; next = '차이 ' + won(AMT.depDiff - AMT.remit) + '원: 대상 월·차수부터 확인';
+    qs.push({ key: k + ':explain', text: pm + '월분 심사조정: 송금액과 입금액이 ' + won(AMT.remit - AMT.depDiff) + '원 다름. 대상 월·차수·입금일·상계 확인으로 차이가 설명되나요?', opts: [['설명됨', 'yes'], ['설명 안 됨', 'no']] }); }
+  else if (escalated) { status = 'waiting'; lane = 'approval'; waitSince = AD(k + ':explain') || d; next = '팀장에게 차이 보고 → 회신 대기';
+    qs.push({ key: k + ':lead', text: pm + '월분 심사조정: 차이 사유를 못 찾아 팀장 보고. 팀장 회신(처리 방향)을 받았나요?', opts: [['받음', 'yes'], ['아직', 'notyet']] }); }
+  else if (stored !== 'yes') { status = 'check'; next = '통보서·대조표 보관만 확인하면 끝';
+    qs.push({ key: k + ':stored', text: pm + '월분 심사조정: 대조 완료. 통보서·대조표 보관만 미확인. 보관했나요?', opts: [['보관 확인', 'yes'], ['아직', 'notyet']] }); }
+  else if (!childOk) { status = 'waiting'; lane = 'director'; waitSince = AD(k + ':stored') || d; next = '파생 카드(조정·불능 2건) 완료 대기'; }
+  else { status = 'done'; next = '모든 증빙 확인'; }
+
+  let extra;
+  if (!has) extra = '<div class="warn">통보서 없음 → 모든 금액 <b>미확인</b> (0원으로 표시하지 않음)</div>';
+  else {
+    const dep = (!match || match === 'notyet') ? '<span class="unk">미확인</span>'
+      : match === 'same' ? won(AMT.depSame) + ' <b class="okc">✔ 일치</b>'
+      : won(AMT.depDiff) + ' <b class="badc">✖ 차이 ' + won(AMT.depDiff - AMT.remit) + '</b>';
+    extra = '<table class="t"><tr><th>금액 (가상)</th><th class="num">통보서</th><th class="num">통장</th></tr>'
+      + [['청구', AMT.claim], ['조정', AMT.adj], ['불능', AMT.fail], ['심사결정', AMT.decided], ['환수 상계', AMT.offset]].map(r => '<tr><td>' + r[0] + '</td><td class="num">' + won(r[1]) + '</td><td></td></tr>').join('')
+      + '<tr><td><b>송금액</b></td><td class="num"><b>' + won(AMT.remit) + '</b></td><td class="num">' + dep + '<br><small>(가산금 포함)</small></td></tr></table>'
+      + '<div class="note">가산금이 통보서 송금액에 포함되는지 별도인지는 <b>미확인</b> — 첫 대조 때 한 번 확인</div>';
+    if (match === 'diff' && !reconciled) {
+      const items = ['대상 월이 같은가 (' + pm + '월분 맞나)', '청구 차수가 같은가 (추가청구분 섞임?)', '입금일 (나눠서 들어왔나)', '환수 상계가 있었나'];
+      extra += '<h4>먼저 확인 (순서대로)</h4>' + items.map((t, i) => { const kk = k + ':c' + (i + 1), ok = A(kk) === 'ok';
+        return '<div class="qb" style="align-items:center"><span class="ic ' + (ok ? 'ok' : 'no') + '">' + (ok ? '●' : '○') + '</span> ' + (i + 1) + '. ' + t + ' <button class="qbtn ' + (ok ? 'on' : '') + '" data-a="' + kk + '" data-v="ok">확인</button></div>'; }).join('');
+    }
+  }
+  const lock = !has;
+  const steps = [
+    { t: '통보서 수령 · 열람', lane: 'sv', st: has ? 'ok' : 'no', ev: has ? 'doc:통보서 확인 ' + (AT(k + ':notice') || '') : '' },
+    { t: '송금액 ↔ 운영비통장 입금액 대조' + (lock ? ' (통보서 수령 후 열림)' : ''), lane: 'sv', st: lock ? 'lock' : reconciled ? 'ok' : match === 'diff' ? 'bad' : 'no',
+      ev: !reconciled ? '' : match === 'same' ? evSV(k + ':match') : explain === 'yes' ? 'sv:차이 사유 기록 (' + AT(k + ':explain') + ')' : 'doc:팀장 회신 (' + AT(k + ':lead') + ')' },
+    { t: '조정 · 불능 사유 확인 (2건) → 파생 카드', lane: 'director', st: lock ? 'lock' : childOk ? 'ok' : 'no' },
+    { t: '통보서 · 대조표 보관', lane: 'sv', st: stored === 'yes' ? 'ok' : !reconciled ? 'lock' : 'no', ev: stored === 'yes' ? evSV(k + ':stored') : '' },
+  ];
+  const exceptions = !has
+    ? [md(svd) + '까지 미수령 → SV 지원 전환: 센터장에게 수령 경로 확인 요청', md(due) + ' 마감까지 미수령 → 팀장 보고 여부 판단', '통보서 없이 금액을 0원 · 완료로 처리하지 않음']
+    : match === 'diff' && !reconciled
+    ? ['대상 월·차수·입금일·상계로 설명됨 → 사유 기록 후 보관 단계로', '설명 안 됨 → 차이 금액과 확인한 항목을 팀장에게 보고 (승인 대기)', '조정·불능 때문이면 → 파생 카드에서 소명 / 반영으로 갈라짐']
+    : ['조정·불능이 있으면 → 파생 카드에서 처리 (부모 카드는 파생 완료 후 완료)', '환수결정통보서는 이 카드가 아니라 별도 카드 (문서 수령일 기준)'];
+  return { id: 'aud', title: pm + '월분 심사조정', cycle: 'month', lane, mode: 'do', dueDate: due, dueLabel: md(due) + '(' + wd(due) + ')',
+    prepStart: prep, windowStart: ws, status, next, waitSince, questions: qs, extra,
+    svSupport: !has && d >= svd && d <= due,
+    note: isWE(due) ? '마감일 ' + md(due) + '이 ' + wd(due) + '요일 — 휴일 처리 기준(앞당김/미룸)은 <b>미확인</b>이라 원문 날짜 그대로 표시' : '',
+    steps, exceptions,
+    evidence: [
+      { t: '① 통보서 확인', st: steps[0].st, ev: steps[0].ev },
+      { t: '② 송금액 ↔ 입금액 대조', st: steps[1].st, ev: steps[1].ev },
+      { t: '③ 서류 보관', st: steps[3].st, ev: steps[3].ev },
+      { t: '④ 반영 · 접수 (해당 시) → 파생 카드', st: lock ? 'lock' : childOk ? 'ok' : 'no' },
+    ],
+    sources: ['강동 월별 탭 · B49:E71', '장기요양급여비용 심사지급통보서 (PDF · 가상)', '운영비통장 — 접근 불가 · SV 답변으로만 기록'],
+    history: hist([[k + ':notice', '통보서', { yes: '받음', no: '아직', unknown: '모름' }], [k + ':match', '금액 대조', { same: '같음', diff: '다름', notyet: '아직 못 봄' }], [k + ':explain', '차이 사유', { yes: '설명됨', no: '설명 안 됨 → 팀장 보고' }], [k + ':lead', '팀장 회신', { yes: '받음', notyet: '아직' }], [k + ':stored', '보관', { yes: '확인', notyet: '아직' }]]),
+    tl: { prep: [prep, addDays(ws, -1)], active: [ws, due], dues: [due] } };
+}
+// 4-1) 파생: 조정·불능 2건
+function cAdj() {
+  const d = S.date, ym = d.slice(0, 7), M = +d.slice(5, 7), pm = M === 1 ? 12 : M - 1, k = 'aud:' + ym, kk = k + ':adj';
+  if (A(k + ':notice') !== 'yes') return null;
+  const fact = A(kk + ':fact'), filed = A(kk + ':filed'), applied = A(kk + ':applied');
+  let status = 'check', next, lane = 'director'; const qs = [];
+  if (!fact || fact === 'notyet') { next = '센터장에게 2건 사실 · 소명자료 확인 요청';
+    qs.push({ key: kk + ':fact', text: pm + '월분 조정·불능 2건 (조정 120,000 · 불능 50,000, 가상): 센터장 사실 확인 결과는?', opts: [['소명 가능', 'appeal'], ['조정이 맞음', 'correct'], ['아직', 'notyet']] }); }
+  else if (fact === 'appeal') { lane = 'prep';
+    if (filed === 'yes') { status = 'done'; next = '접수 증빙 확인'; }
+    else { next = '재심사조정/보완 접수 증빙 확인'; qs.push({ key: kk + ':filed', text: '조정·불능 2건: 소명 가능으로 확인. 접수 증빙만 미확인. 재심사조정/보완 접수를 확인했나요?', opts: [['접수 증빙 확인', 'yes'], ['아직', 'notyet']] }); } }
+  else { if (applied === 'yes') { status = 'done'; next = '반영 확인'; }
+    else { next = '급여·본인부담금·이지케어 반영 확인'; qs.push({ key: kk + ':applied', text: '조정·불능 2건: 조정이 맞음. 급여·본인부담금·이지케어 반영만 미확인. 반영을 확인했나요?', opts: [['반영 확인', 'yes'], ['아직', 'notyet']] }); } }
+  return { id: 'adj', title: pm + '월분 조정·불능 2건 (파생)', cycle: 'month', lane, mode: 'check', dueDate: null, dueLabel: '기한 미정', undated: true,
+    status, next, questions: qs,
+    note: '부모: ' + pm + '월분 심사조정 · 재심사조정 기한은 통보서·공단 기준 — <b>미확인</b>이라 날짜를 만들지 않음',
+    steps: [
+      { t: '사실 · 소명자료 확인', lane: 'director', st: fact && fact !== 'notyet' ? 'ok' : 'no', ev: fact && fact !== 'notyet' ? evSV(kk + ':fact') : '' },
+      { t: '소명 가능 → 재심사조정/보완 서류 작성 · 접수', lane: 'prep', st: fact === 'correct' ? 'na' : filed === 'yes' ? 'ok' : fact === 'appeal' ? 'no' : 'lock', ev: filed === 'yes' ? evSV(kk + ':filed') : '' },
+      { t: '조정이 맞음 → 급여·본인부담금·이지케어 반영', lane: 'director', st: fact === 'appeal' ? 'na' : applied === 'yes' ? 'ok' : fact === 'correct' ? 'no' : 'lock', ev: applied === 'yes' ? evSV(kk + ':applied') : '' },
+    ],
+    exceptions: ['소명자료 없음 → "조정이 맞음"으로 보고 반영 여부 확인', '이지케어 반영 권한이 SV에 있는지 미확인 → 센터장 직접으로 둠', '실제 제공하지 않은 서비스를 소명 자료로 만들지 않음'],
+    evidence: [{ t: '접수 증빙 또는 반영 증빙', st: (filed === 'yes' || applied === 'yes') ? 'ok' : 'no' }],
+    sources: ['강동 월별 탭 · B49:E71 (조정·불능 처리 행 · 가상 위치)'],
+    history: hist([[kk + ':fact', '사실 확인', { appeal: '소명 가능', correct: '조정이 맞음', notyet: '아직' }], [kk + ':filed', '접수', { yes: '확인', notyet: '아직' }], [kk + ':applied', '반영', { yes: '확인', notyet: '아직' }]]) };
+}
+
+// 5) 본인부담금 — B72 "20일까지" vs E72 "당월 말일까지 전월분 납부 완료"
+function cCopay() {
+  const d = S.date, Y = +d.slice(0, 4), M = +d.slice(5, 7), ym = d.slice(0, 7), pm = M === 1 ? 12 : M - 1;
+  const d1 = ym + '-20', d2 = lastDay(Y, M), prep = bizBack(d1, 5), k = 'cp:' + ym;
+  const b72 = A(k + ':b72'), s1 = A(k + ':s1'), s2 = A(k + ':s2'), fx = A(k + ':fix');
+  const base = { id: 'cp', title: '본인부담금 (' + pm + '월분)', cycle: 'month', mode: 'do', prepStart: prep,
+    sources: ['강동 월별 탭 · B72 "20일까지"', '강동 월별 탭 · E72 "당월 말일까지 전월분 납부 완료"'].concat(b72 ? ['B72 해석: SV 답변 (' + AT(k + ':b72') + ')'] : []),
+    tl: { prep: [prep, addDays(d1, -1)], dues: [d1, d2], conflict: !b72 || b72 === 'other' } };
+  const conflictBox = '<table class="t"><tr><th>원문</th><th>내용</th></tr><tr><td>B72</td><td>"20일까지"</td></tr><tr><td>E72</td><td>"당월 말일까지 전월분 납부 완료"</td></tr></table>';
+  if (!b72 || b72 === 'other') {
+    return Object.assign(base, { conflict: true, lane: b72 === 'other' ? 'approval' : 'sv', dueDate: d1, dueLabel: '20? / 말일?',
+      status: d < prep && !b72 ? 'notready' : b72 === 'other' ? 'waiting' : 'check', waitSince: b72 === 'other' ? AD(k + ':b72') : null,
+      next: b72 === 'other' ? '팀장에게 B72·E72 기준 확인 요청 → 회신 대기' : "B72 '20일까지'가 무엇의 기한인지 한 번 확인",
+      questions: [{ key: k + ':b72', text: "본인부담금: B72 '20일까지'는 무엇의 기한인가요?", opts: [['고지·안내', 'notice'], ['수납 확인', 'collect'], ['다른 것/모름', 'other']] }],
+      extra: conflictBox + '<h4>가능한 해석 (단정하지 않음)</h4><ul><li>(가) 20일 = 고지·안내 기한, 말일 = 수납 완료 기한 → 마감 2개</li><li>(나) 같은 일에 기한이 두 개 적힌 것 → 어느 쪽이 맞는지 확인 필요</li></ul><div class="note">답이 오기 전: 두 날짜를 모두 표시하고 알림은 더 이른 <b>' + md(d1) + '</b> 기준</div>',
+      steps: [{ t: 'B72 기한의 의미 확인 (한 번만)', lane: 'sv', st: 'no' }, { t: '답에 따라 마감 1개 또는 2개(단계)로 분리', lane: 'sv', st: 'lock' }],
+      exceptions: ['"다른 것/모름" → 팀장에게 B72·E72 원문 두 개를 보여주고 확인 요청', '확인 전에는 어느 한쪽 날짜로 단정하지 않음'],
+      evidence: [{ t: 'B72 해석 근거', st: b72 ? 'claim' : 'no', ev: b72 ? 'claim:모름 — 팀장 확인 대기' : '' }],
+      history: hist([[k + ':b72', 'B72 해석', { notice: '고지·안내', collect: '수납 확인', other: '모름' }]]) });
+  }
+  const n1 = b72 === 'notice' ? '고지·안내 발송' : '수납 1차 확인', n2 = '전월분 납부 완료';
+  const st1 = s1 === 'yes', st2 = s2 === 'yes';
+  let status, next, dueDate, lane, qs = [];
+  if (!st1) { dueDate = d1; lane = b72 === 'notice' ? 'prep' : 'director'; status = d < prep ? 'notready' : 'check'; next = md(d1) + '까지 ' + n1 + ' 확인';
+    if (d >= prep) qs.push({ key: k + ':s1', text: '본인부담금 1단계: ' + n1 + '을 확인했나요?', opts: [['확인', 'yes'], ['아직', 'notyet']] }); }
+  else if (!st2) { dueDate = d2; lane = 'director';
+    if (s2 === 'unpaid' && fx !== 'yes') { status = 'check'; next = '미납 건 사유 센터장 확인'; qs.push({ key: k + ':fix', text: '본인부담금: 미납 건 사유·납부 일정을 센터장에게 확인했나요?', opts: [['확인', 'yes'], ['아직', 'notyet']] }); }
+    else { status = 'check'; next = '말일까지 ' + n2 + ' 확인'; qs.push({ key: k + ':s2', text: '본인부담금 2단계: 1단계는 확인. 전월분 납부 완료만 미확인. 납부 완료를 확인했나요?', opts: [['납부 완료 확인', 'yes'], ['미납 있음', 'unpaid'], ['아직', 'notyet']] }); } }
+  else { status = 'done'; next = '2단계 모두 확인'; dueDate = d2; lane = 'director'; }
+  return Object.assign(base, { lane, dueDate, dueLabel: md(dueDate), status, next, questions: qs, svSupport: status !== 'done' && d >= bizBack(dueDate, 2) && d <= dueDate,
+    extra: conflictBox + '<div class="note">B72 = <b>' + (b72 === 'notice' ? '고지·안내' : '수납 1차 확인') + '</b> 기한으로 확인됨 → 마감 2단계로 분리 (담당 레인은 시안 가정)</div><div class="stepper"><span class="sp ' + (st1 ? 'ok' : '') + '">' + (st1 ? '●' : '○') + ' ' + md(d1) + ' ' + n1 + '</span><span class="sp ' + (st2 ? 'ok' : '') + '">' + (st2 ? '●' : '○') + ' ' + md(d2) + ' ' + n2 + '</span></div>',
+    steps: [{ t: md(d1) + ' ' + n1, lane: b72 === 'notice' ? 'prep' : 'director', st: st1 ? 'ok' : 'no', ev: st1 ? evSV(k + ':s1') : '' },
+      { t: md(d2) + ' ' + n2, lane: 'director', st: st2 ? 'ok' : s2 === 'unpaid' ? 'bad' : st1 ? 'no' : 'lock', ev: st2 ? evSV(k + ':s2') : '' }],
+    exceptions: ['미납 있음 → 센터장에게 사유 · 납부 일정 확인 (보호자 연락은 센터장)', '신청·안내만 하고 실제 입금 확인이 없으면 완료로 보지 않음'],
+    evidence: [{ t: '1단계 ' + n1, st: st1 ? 'ok' : 'no', ev: st1 ? evSV(k + ':s1') : '' }, { t: '2단계 ' + n2, st: st2 ? 'ok' : 'no', ev: st2 ? evSV(k + ':s2') : '' }],
+    history: hist([[k + ':b72', 'B72 해석', { notice: '고지·안내', collect: '수납 확인', other: '모름' }], [k + ':s1', '1단계', { yes: '확인', notyet: '아직' }], [k + ':s2', '2단계', { yes: '납부 완료', unpaid: '미납 있음', notyet: '아직' }]]) });
+}
+
+// 6) 일별 RFID — 전일 전송 vs 실제 일정
+function cRfid() {
+  const d = S.date, k = 'rfid:' + d, prev = addDays(d, -1), plan = isWE(prev) ? 8 : 12;
+  const cnt = A(k + ':cnt'), sub = A(k + ':sub'), fix = A(k + ':fix');
+  let status, next, lane = 'sv'; const qs = [];
+  if (!cnt || cnt === 'notyet') { status = 'check'; next = '전일 전송 건수 대조';
+    qs.push({ key: k + ':cnt', text: md(prev) + ' RFID: 일정 ' + plan + '건(일정표 기준)은 확인. 전송 건수만 미확인. 전송도 ' + plan + '건이었나요?', opts: [['같음', 'same'], ['다름', 'diff'], ['아직', 'notyet']] }); }
+  else if (cnt === 'same') { status = 'done'; next = '일정과 전송 일치'; }
+  else if (!sub || sub === 'notyet') { status = 'check'; next = '차이 1건 사유 확인';
+    qs.push({ key: k + ':sub', text: md(prev) + ' RFID: 차이 1건 (가상 · 어르신 A 09:00 일정). 이 건은?', opts: [['수기 대상', 'manual'], ['전송 누락', 'missing'], ['일정 변경', 'changed'], ['아직', 'notyet']] }); }
+  else if (sub === 'missing' && fix !== 'yes') { status = 'check'; lane = 'director'; next = '센터장에게 누락 사유 · 후속 처리 확인';
+    qs.push({ key: k + ':fix', text: md(prev) + ' RFID 누락 1건: 사유와 후속 처리를 확인했나요?', opts: [['처리 확인', 'yes'], ['아직', 'notyet']] }); }
+  else { status = 'done'; next = sub === 'manual' ? '수기 카드로 이관' : '확인 완료'; }
+  const sent = !cnt || cnt === 'notyet' ? '<span class="unk">미확인</span>' : cnt === 'same' ? plan : (plan - 1) + ' <span class="badc">(차이 1, 가상)</span>';
+  return { id: 'rfid', title: 'RFID 전일 전송 대조', cycle: 'day', lane, mode: 'check', dueDate: d, dueLabel: '오늘', status, next, questions: qs,
+    extra: '<table class="t"><tr><th>' + md(prev) + '</th><th class="num">건수</th><th>출처</th></tr><tr><td>일정</td><td class="num">' + plan + '</td><td>일정표 (가상)</td></tr><tr><td>전송</td><td class="num">' + sent + '</td><td>롱텀 — 접근 불가, SV 답변</td></tr></table><div class="note">어르신 정보는 시안에서도 A·B 같은 기호로만 씁니다.</div>',
+    steps: [
+      { t: '전일 일정 건수 (일정표)', lane: 'sv', st: 'ok', ev: 'doc:일정표 스냅샷 (가상)' },
+      { t: '전일 전송 건수 대조', lane: 'sv', st: cnt === 'same' || cnt === 'diff' ? 'ok' : 'no', ev: cnt === 'same' || cnt === 'diff' ? evSV(k + ':cnt') : '' },
+      { t: '차이 건 사유 (수기 / 누락 / 일정 변경)', lane: 'sv', st: cnt === 'same' ? 'na' : sub && sub !== 'notyet' ? 'ok' : cnt === 'diff' ? 'no' : 'lock' },
+      { t: '누락이면 센터장 후속 처리', lane: 'director', st: sub === 'missing' ? (fix === 'yes' ? 'ok' : 'no') : (sub && sub !== 'notyet') || cnt === 'same' ? 'na' : 'lock' },
+    ],
+    exceptions: ['수기 대상 → 주별 수기 카드에 건 추가 (수령·제공·발송대장)', '전송 누락 → 센터장에게 사유 확인 (SV가 일정을 대신 수정하지 않음)'],
+    evidence: [{ t: '전송 대조', st: cnt === 'same' || cnt === 'diff' ? 'ok' : 'no', ev: cnt === 'same' || cnt === 'diff' ? evSV(k + ':cnt') : '' }],
+    sources: ['강동 일별 탭 · RFID 전송 확인 행 (가상 위치)'],
+    history: hist([[k + ':cnt', '전송 건수', { same: '같음', diff: '다름', notyet: '아직' }], [k + ':sub', '차이 사유', { manual: '수기 대상', missing: '전송 누락', changed: '일정 변경', notyet: '아직' }], [k + ':fix', '후속 처리', { yes: '확인', notyet: '아직' }]]),
+    tl: { marks: 'daily' } };
+}
+
+// 7) 주별 수기 — 수령 / 제공 / 발송대장 따로
+function cManual() {
+  const d = S.date, w = D(d).getDay(), mon = addDays(d, -((w + 6) % 7)), fri = addDays(mon, 4);
+  const items = [{ n: '건 1', r: 'ok', p: 'ok', s: null }, { n: '건 2', r: 'ok', p: 'ok', s: 'ok' }, { n: '건 3', r: null, p: null, s: null }];
+  for (let i = 0; i < 7; i++) if (A('rfid:' + addDays(mon, i) + ':sub') === 'manual') { items.push({ n: '건 4 (RFID 차이 건)', r: null, p: null, s: null }); break; }
+  const NM = { r: '수령', p: '제공', s: '발송대장' }, ASK = { r: '수기 기록지를 받았나요?', p: '제공 내역을 확인했나요?', s: '발송대장에 적었나요?' };
+  const qs = []; let pend = [];
+  items.forEach(it => {
+    ['r', 'p', 's'].forEach(f => { const a = A('man:' + mon + ':' + it.n + ':' + f); if (!it[f] && a === 'ok') { it[f] = 'ok'; it[f + 'ev'] = evSV('man:' + mon + ':' + it.n + ':' + f); } else if (it[f] === 'ok') it[f + 'ev'] = 'doc:문서 확인 (가상 스냅샷)'; });
+    it.lockPS = it.r !== 'ok';
+    const missing = ['r', 'p', 's'].filter(f => it[f] !== 'ok' && !(it.lockPS && f !== 'r'));
+    if (missing.length) {
+      const f = missing[0], done = ['r', 'p', 's'].filter(x => it[x] === 'ok').map(x => NM[x]);
+      pend.push(it.n + ' ' + NM[f]);
+      qs.push({ key: 'man:' + mon + ':' + it.n + ':' + f, text: '수기 ' + it.n + ': ' + (done.length ? done.join('·') + '는 확인. ' + NM[f] + '만 미확인. ' : '수령부터 미확인. ') + ASK[f], opts: [['확인', 'ok'], ['아직', 'notyet']] });
+    }
+  });
+  const all = pend.length === 0;
+  const cell = (it, f) => it[f] === 'ok' ? '<span class="ic ok">●</span>' : (it.lockPS && f !== 'r') ? '<span class="ic lock" title="수령 전이라 잠김">⊘</span>' : '<span class="ic no">○</span>';
+  return { id: 'man', title: '금주 수기 ' + items.length + '건', cycle: 'week', lane: 'sv', mode: 'check', dueDate: fri, dueLabel: '금주 ' + md(fri),
+    status: all ? 'done' : 'check', next: all ? '모든 건 3단계 확인' : pend[0] + ' 확인' + (pend.length > 1 ? ' 외 ' + (pend.length - 1) + '건' : ''), questions: qs,
+    note: "주별 마감 요일은 시안 가정(금). '제공' 단계의 정확한 정의는 시트 원문으로 확정 필요 — <b>미확인</b>",
+    extra: '<table class="t"><tr><th>건</th><th>수령</th><th>제공</th><th>발송대장</th></tr>' + items.map(it => '<tr><td>' + it.n + '</td><td>' + cell(it, 'r') + '</td><td>' + cell(it, 'p') + '</td><td>' + cell(it, 's') + '</td></tr>').join('') + '</table><div class="note">세 항목은 따로 상태를 가집니다. 하나라도 ○이면 그 건은 완료가 아닙니다. ⊘ = 수령 전이라 잠김</div>',
+    steps: items.map(it => ({ t: it.n + ': 수령 · 제공 · 발송대장', lane: 'sv', st: it.r === 'ok' && it.p === 'ok' && it.s === 'ok' ? 'ok' : 'no', ev: it.r === 'ok' && it.p === 'ok' && it.s === 'ok' ? 'doc:3단계 확인' : '' })),
+    exceptions: ['수령 안 됨 → 센터장에게 기록지 전달 요청 (작성은 요양보호사·센터, SV 대리 작성 없음)', '발송대장 미기재 → 센터장에게 기재 요청 후 사진으로 확인'],
+    evidence: items.map(it => ({ t: it.n, st: it.r === 'ok' && it.p === 'ok' && it.s === 'ok' ? 'ok' : 'no' })),
+    sources: ['강동 주별(일별) 탭 · 수기 확인 행 (가상 위치)', '발송대장 (가상)'],
+    history: [],
+    tl: { marks: 'fridays' } };
+}
+
+// 8) 상담 기록 대조 — 기록이 확인되지 않는 건만
+function cConsult() {
+  const d = S.date;
+  const items = [
+    { id: 'c1', date: '2026-12-14', label: '12/14 채팅 문의 (가상)', kind: 'chatonly' },
+    { id: 'c2', date: '2026-12-15', label: '12/15 전화 문의 (가상)', kind: 'callunk' },
+    { id: 'c3', date: '2026-12-13', label: '12/13 시트에만 있음 (가상)', kind: 'sheetonly' },
+  ].filter(x => x.date < d);
+  const okCount = 4; // 채팅·시트 모두 확인된 건 (화면에 표시하지 않음)
+  const qs = []; let pend = 0;
+  const rows = items.map(it => {
+    let lab, cls = 'unk';
+    if (it.kind === 'chatonly') { const a = A('cs:c1');
+      if (a === 'recorded') { lab = '● 시트 기재 확인됨'; cls = 'okc'; }
+      else { pend++; lab = a === 'requested' ? '◐ 센터장에게 기재 요청함 (기재 확인 전 — 주장)' : '○ 채팅에만 있음 → 시트 미기재';
+        qs.push({ key: 'cs:c1', text: '상담 ' + it.label + ': 채팅엔 있음. 상담시트 기록만 미확인. 시트 기재를 확인했나요?', opts: [['기재 확인됨', 'recorded'], ['센터장에 요청함', 'requested'], ['아직', 'notyet']] }); } }
+    else if (it.kind === 'callunk') { const a = A('cs:c2'), b = A('cs:c2b'), c = A('cs:c2c');
+      if (!a || a === 'notyet') { pend++; lab = '○ 통화 여부 미확인 — "상담 누락" 아님';
+        qs.push({ key: 'cs:c2', text: '상담 ' + it.label + ': 채팅 답글엔 "통화해 보겠습니다"만 있음. 통화 여부 미확인. 센터장에게 확인했나요?', opts: [['통화함', 'called'], ['통화 안 함', 'nocall'], ['아직', 'notyet']] }); }
+      else if (a === 'called') { if (b === 'recorded') { lab = '● 통화함 · 시트 기재 확인'; cls = 'okc'; } else { pend++; lab = '◐ 통화함(센터장 확인) · 시트 기재만 미확인';
+        qs.push({ key: 'cs:c2b', text: '상담 ' + it.label + ': 통화는 센터장 확인. 상담시트 기재만 미확인. 기재를 확인했나요?', opts: [['기재 확인됨', 'recorded'], ['아직', 'notyet']] }); } }
+      else { if (c === 'replied') { lab = '● 센터장 회신 확인'; cls = 'okc'; } else { pend++; lab = '○ 미회신 → 센터장에게 회신 요청';
+        qs.push({ key: 'cs:c2c', text: '상담 ' + it.label + ': 통화 안 함으로 확인. 센터장 회신 여부만 미확인. 회신을 확인했나요?', opts: [['회신 확인', 'replied'], ['아직', 'notyet']] }); } } }
+    else { lab = '정보: 시트에만 있음 (채팅 근거 없음 — 문제로 보지 않음)'; cls = ''; }
+    return '<tr><td>' + it.label + '</td><td class="' + cls + '">' + lab + '</td></tr>';
+  }).join('');
+  if (!items.length) return null;
+  return { id: 'cs', title: '상담 기록 대조', cycle: 'adhoc', lane: 'director', mode: 'check', dueDate: null, dueLabel: '오늘',
+    status: pend ? 'check' : 'done', next: pend ? '센터장에게 ' + pend + '건 확인 요청' : '미확인 건 없음', questions: qs,
+    note: '채팅 · 상담시트에서 같은 건을 묶고 <b>기록이 확인되지 않는 건만</b> 표시합니다. 보드에서 상담 내용을 다시 입력하지 않습니다. 기록 확인됨 ' + okCount + '건은 숨김.',
+    extra: '<table class="t"><tr><th>건 (가상)</th><th>대조 결과</th></tr>' + rows + '</table><div class="note">묶는 기준(제안): 접수일 ±1일 · 채널 · 문의 유형 · 시트 행 번호. 개인정보 없이 묶을 수 있는지는 미확인.</div>',
+    steps: [
+      { t: '채팅 · 상담시트 같은 건 묶기 (자동, 가상)', lane: 'sv', st: 'ok', ev: 'doc:스냅샷 대조 (가상)' },
+      { t: '미기재 · 통화 미확인 건만 센터장에게 확인', lane: 'director', st: pend ? 'no' : 'ok' },
+    ],
+    exceptions: ['통화 사실이 확인되지 않으면 "상담 누락"으로 쓰지 않음', '실제 하지 않은 상담을 SV가 기록하지 않음', '은평 시트 · 구글챗은 전수 대조하지 않음'],
+    evidence: [{ t: '미확인 건 해소', st: pend ? 'no' : 'ok' }],
+    sources: ['상담관리 시트 · 강동 탭 (가상)', '업무 채팅 해당 메시지들 (가상)'],
+    history: hist([['cs:c1', '12/14 건', { recorded: '기재 확인', requested: '요청함', notyet: '아직' }], ['cs:c2', '12/15 건', { called: '통화함', nocall: '통화 안 함', notyet: '아직' }], ['cs:c2b', '12/15 기재', { recorded: '확인', notyet: '아직' }], ['cs:c2c', '12/15 회신', { replied: '확인', notyet: '아직' }]]) };
+}
+
+// 9) 관찰기록 — 빠른 메모의 [관찰] 한 줄을 읽음 (가상)
+const MEMOS = [
+  { id: 'm1', at: '2026-12-09', tm: '10:20', req: '신규 상담 문의는 당일 회신', ev: '팀장 지시 메시지 (가상)', chk: '2026-12-16' },
+  { id: 'm2', at: '2026-12-14', tm: '15:00', req: '구인현황 보고에 미진행 사유 포함', ev: '팀장 답글 (가상)', chk: '2026-12-23' },
+];
+function cMemos() {
+  const d = S.date;
+  return MEMOS.filter(m => d >= m.at).map(m => {
+    const k = 'memo:' + m.id, a = A(k);
+    let status, next; const qs = [];
+    if (d < m.chk) { status = 'notready'; next = md(m.chk) + '에 결과 · 개선 여부 확인'; }
+    else if (a === 'yes') { status = 'done'; next = '개선 확인'; }
+    else { status = 'check'; next = a === 'no' ? '결과 · 근거 정리해 팀장 보고 여부 판단' : '결과 · 개선 여부 확인';
+      if (a !== 'no') qs.push({ key: k, text: '관찰메모 ' + md(m.at) + ' 요청 (' + m.req + '): 개선되었나요?', opts: [['개선됨', 'yes'], ['아직 아님', 'no'], ['판단 보류', 'hold']] }); }
+    return { id: m.id, title: '관찰메모 · ' + md(m.at) + ' 요청 결과 확인', cycle: 'adhoc', lane: 'sv', mode: 'check', dueDate: m.chk, dueLabel: md(m.chk), status, next, questions: qs,
+      note: '기존 <b>빠른 메모</b>의 [관찰] 한 줄에서 읽음 (가상): "' + md(m.at) + ' ' + m.tm + ' · ' + m.req + ' · ' + m.ev + ' · 확인일 ' + md(m.chk) + '" — 회사 지정 양식이 아니라 시간을 줄이는 방법의 제안',
+      steps: [
+        { t: '요청 직후 30초 메모 (시각 · 요청 · 남은 근거)', lane: 'sv', st: 'ok', ev: 'doc:빠른 메모 ' + md(m.at) + ' ' + m.tm },
+        { t: '확인일에 결과 · 개선 여부 확인', lane: 'sv', st: a === 'yes' || a === 'no' ? 'ok' : 'no', ev: a === 'yes' || a === 'no' ? evSV(k) : '' },
+        { t: '필요 시 근거와 함께 팀장 보고', lane: 'sv', st: a === 'no' ? 'no' : a === 'yes' ? 'na' : 'lock' },
+      ],
+      exceptions: ['근거가 남아 있지 않음 → 기억으로 장문 작성하지 않고 "근거 없음"으로 둠'],
+      evidence: [{ t: '결과 확인', st: a === 'yes' || a === 'no' ? 'ok' : 'no' }],
+      sources: ['빠른 메모 [관찰] 항목 (가상)', m.ev],
+      history: hist([[k, '결과', { yes: '개선됨', no: '아직 아님', hold: '판단 보류' }]]) };
+  });
+}
+
+// 10) 분기·반기·연 업무 — 회의 / 작성 / 제출 / 결과 반영
+const STAGE_CFG = [
+  { id: 'case', title: '4분기 사례회의', cycle: 'quarter', due: '2026-12-31', stages: [
+    { k: 'meet', name: '회의', lane: 'director', from: '2026-12-22', evName: '개최 근거(참석 서명 · 사진)', ask: '개최 근거(참석 서명 · 사진)가 있나요?', prepAct: '회의록 양식 초안 작성 → 센터장 인쇄 (회의 12/22, 가상)' },
+    { k: 'doc', name: '작성', lane: 'prep', evName: '서명된 회의록', ask: '서명된 회의록 파일이 있나요?' },
+    { k: 'sub', name: '제출', lane: 'sv', evName: '제출 · 접수 증빙', ask: '제출(접수) 증빙이 있나요?' },
+    { k: 'apply', name: '결과 반영', lane: 'director', evName: '결정 사항 반영 근거', ask: '결정 사항이 실제로 반영됐나요?' }] },
+  { id: 'comm', title: '하반기 운영위원회', cycle: 'half', due: '2027-01-05', stages: [
+    { k: 'meet', name: '회의', lane: 'director', init: 'ok', initEv: 'doc:회의 사진 · 참석 서명 12/12 (가상)', evName: '개최 근거' },
+    { k: 'doc', name: '작성', lane: 'prep', evName: '회의록 · 안건', ask: '서명된 회의록 · 안건 파일이 있나요?', prepAct: '회의록 · 안건 초안 작성 → 센터장 확인 · 서명' },
+    { k: 'sub', name: '제출', lane: 'sv', evName: '제출 증빙', ask: '제출 증빙이 있나요?' },
+    { k: 'apply', name: '결과 반영', lane: 'director', evName: '반영 근거', ask: '결정 사항이 실제로 반영됐나요?' }] },
+  { id: 'budget', title: '연간 예산 보고', cycle: 'year', due: '2027-01-15', stages: [
+    { k: 'meet', name: '회의', lane: 'director', init: 'na', initEv: 'na:시트상 회의 단계 없음 (가상 가정 · 원문 확인 필요)', evName: '해당 없음 근거' },
+    { k: 'doc', name: '작성', lane: 'prep', evName: '예산 보고서', ask: '예산 보고서 파일이 있나요?', prepAct: '예산 보고서 초안 작성 (숫자 칸은 비움)' },
+    { k: 'sub', name: '제출', lane: 'sv', evName: '제출 · 접수 증빙', ask: '제출 · 접수 증빙이 있나요?' },
+    { k: 'apply', name: '결과 반영', lane: 'approval', evName: '승인 결과 반영', ask: '승인 결과가 반영됐나요?' }] },
+];
+function cStage(o) {
+  const d = S.date, prep = addDays(o.due, -21), k = 'stg:' + o.id; // 결정 2: 분기·반기·연은 3주 전부터
+  const st = o.stages.map(s => { if (s.init) return Object.assign({}, s, { v: s.init, ev: s.initEv });
+    const a = A(k + ':' + s.k); return Object.assign({}, s, { v: a === 'ok' ? 'ok' : a === 'claim' ? 'claim' : 'no', ev: a === 'ok' ? evSV(k + ':' + s.k) : a === 'claim' ? 'claim:채팅 "했습니다"만 — 주장' : '' }); });
+  const cur = st.find(s => s.v !== 'ok' && s.v !== 'na');
+  let status, next; const qs = [];
+  if (!cur) { status = 'done'; next = '4단계 증빙 확인'; }
+  else if (d < prep || (cur.from && d < cur.from)) { status = 'notready'; next = cur.prepAct || cur.name + ' 준비'; }
+  else { status = 'check'; next = cur.name + ' 증빙 확인' + (cur.v === 'claim' ? ' (주장만 있음)' : '');
+    const done = st.filter(s => s.v === 'ok').map(s => s.name);
+    qs.push({ key: k + ':' + cur.k, text: o.title + ': ' + (done.length ? done.join('·') + '는 근거 있음. ' : '') + cur.name + '만 미확인. ' + cur.ask, opts: [['근거 있음', 'ok'], ['채팅 "했습니다"만', 'claim'], ['아직', 'notyet']] }); }
+  const yr = o.due.slice(0, 4) !== S.date.slice(0, 4) ? "'" + o.due.slice(2, 4) + ' ' : '';
+  return { id: o.id, title: o.title, cycle: o.cycle, lane: cur ? cur.lane : 'sv', mode: 'do', dueDate: o.due, dueLabel: yr + md(o.due), prepStart: prep,
+    status, next, questions: qs, svSupport: !!cur && d >= bizBack(o.due, 2) && d <= o.due, stages: st,
+    extra: '<div class="stepper">' + st.map(s => '<span class="sp ' + s.v + '">' + ICON[s.v] + ' ' + s.name + '</span>').join('') + '</div><div class="note">회의 · 작성 · 제출 · 결과 반영은 서로 다른 증빙입니다. 카드 상태는 <b>가장 늦은 단계</b>를 따릅니다.</div>',
+    steps: st.map(s => ({ t: s.name + ' — ' + s.evName, lane: s.lane, st: s.v, ev: s.ev })),
+    exceptions: ['회의는 했는데 회의록 없음 → "작성: 자료 대기" (완료 아님)', 'SV는 양식 · 초안까지 · 사실 · 참석 · 서명 칸은 비워 둠', '제출했다는 말만 있음 → 접수 증빙 확인 전까지 ◐'],
+    evidence: st.map(s => ({ t: s.name + ': ' + s.evName, st: s.v, ev: s.ev })),
+    sources: ['강동 ' + ({ quarter: '분기', half: '반기', year: '연도' }[o.cycle]) + '별 탭 · ' + o.title + ' 행 (가상 위치)'],
+    history: hist(o.stages.filter(s => !s.init).map(s => [k + ':' + s.k, s.name, { ok: '근거 있음', claim: '주장만', notyet: '아직' }])),
+    tl: { prep: [prep, addDays(o.due, -1)], dues: [o.due] } };
+}
+
+// 11) 마지막 영업일 업무 (가상)
+function cMonthEnd() {
+  const d = S.date, Y = +d.slice(0, 4), M = +d.slice(5, 7), due = lastBiz(Y, M), prep = bizBack(due, 5), k = 'me:' + d.slice(0, 7), v = A(k);
+  const done = v === 'yes';
+  return { id: 'me', title: '월말 서류 마감 점검 (가상 업무)', cycle: 'month', lane: 'sv', mode: 'do', dueDate: due, dueLabel: md(due) + '(' + wd(due) + ')', prepStart: prep,
+    status: done ? 'done' : d < prep ? 'notready' : 'check', next: done ? '점검 완료' : '점검표 기준 누락 서류 확인',
+    svSupport: !done && d >= bizBack(due, 2) && d <= due,
+    questions: !done && d >= prep ? [{ key: k, text: '월말 서류 점검: 점검표 기준 누락 서류 확인을 마쳤나요?', opts: [['점검 완료 확인', 'yes'], ['아직', 'notyet']] }] : [],
+    note: '기한 유형 = 마지막 영업일. 토·일만 제외해 계산 — 공휴일 기준표는 <b>미확인</b>',
+    steps: [{ t: '점검표 기준 누락 서류 확인', lane: 'sv', st: done ? 'ok' : 'no', ev: done ? evSV(k) : '' }, { t: '누락분 센터장에게 요청', lane: 'director', st: done ? 'ok' : 'lock' }],
+    exceptions: ['누락 서류의 서명 · 사실확인은 센터장 직접'], evidence: [{ t: '점검 결과', st: done ? 'ok' : 'no', ev: done ? evSV(k) : '' }],
+    sources: ['강동 월별 탭 · 월말 행 (가상 위치)'], history: hist([[k, '점검', { yes: '완료', notyet: '아직' }]]),
+    tl: { prep: [prep, addDays(due, -1)], dues: [due] } };
+}
+
+const UNDATED = [
+  { t: '환수결정통보서', d: '심사조정과 별도 카드 · 기한 = 통보서에 적힌 날짜 (문서 수령일 기준) · 지금은 수령일 대기 → 수령 시 카드 생성' },
+  { t: '"필요 시" 업무 (가상 원문)', d: '적용 조건 미확인 → 날짜를 만들지 않고 원문 그대로 표시' },
+];
+
+// ---------- 공통 ----------
+function hist(defs) {
+  const out = [];
+  defs.forEach(([k, name, map]) => { if (A(k) !== undefined) out.push([AT(k) || '', name + ': ' + (map[A(k)] || A(k)) + ' (SV 답변)']); });
+  return out;
+}
+function buildAll() {
+  return [cRecruit(), cLead2(), cLead1(), cAudit(), cAdj(), cCopay(), cRfid(), cManual(), cConsult()]
+    .concat(cMemos(), STAGE_CFG.map(cStage), [cMonthEnd()]).filter(Boolean);
+}
+// 구간 분류 — 결정 1: 기한 지남 → 오늘 시각 마감 → 팀장 즉시 지시 → 오늘 마감 (+ 시안 규칙: SV 지원 전환, 처리 기간 중)
+function section(v) {
+  if (v.status === 'done' || v.status === 'na') return null;
+  if (v.status === 'notready' && !(v.prepStart && S.date >= v.prepStart)) return null;
+  const t = S.date;
+  if (v.mode === 'do' && v.status !== 'notready') {
+    const overdue = v.dueDate && (v.dueDate < t || (v.dueDate === t && v.dueTime && S.time > v.dueTime));
+    if (overdue) return ['now', 0];
+    if (v.dueDate === t && v.dueTime) return ['now', 1];
+    if (v.immediate) return ['now', 2];
+    if (v.dueDate === t) return ['now', 3];
+    if (v.svSupport) return ['now', 4];
+    if (v.windowStart && t >= v.windowStart && v.dueDate && t <= v.dueDate) return ['now', 5];
+    if (v.status === 'waiting') return ['wait'];
+    return ['prep'];
+  }
+  if (v.mode === 'do' && v.status === 'notready') {
+    if (v.dueDate === t && v.dueTime) return ['now', 1]; // 오늘 시각 마감은 준비 전이라도 맨 위
+    return ['prep'];
+  }
+  if (v.status === 'waiting' && v.lane === 'approval') return ['wait'];
+  return ['check'];
+}
+const RANK_LABEL = ['기한 지남', '오늘 시각 마감', '팀장 즉시 지시', '오늘 마감', 'SV 지원 전환', '처리 기간 중'];
+
+// =========================================================
+// 렌더링
+// =========================================================
+function waitLabel(since) { const n = diffDays(since, S.date); return n <= 0 ? '대기 당일' : '대기 ' + n + '일째'; }
+function evChip(ev) { if (!ev) return ''; const i = ev.indexOf(':'); const t = ev.slice(0, i), txt = ev.slice(i + 1);
+  return '<span class="ev e-' + t + '">' + esc(txt) + '</span>'; }
+function qHTML(q, withCard) {
+  return '<div class="q"><div class="qt">' + (withCard ? '<span class="qc">' + esc(withCard) + '</span>' : '') + esc(q.text) + '</div><div class="qb">'
+    + q.opts.map(([l, v]) => '<button class="qbtn ' + (A(q.key) === v ? 'on' : '') + '" data-a="' + esc(q.key) + '" data-v="' + v + '">' + esc(l) + '</button>').join('') + '</div></div>';
+}
+function stepLi(s) {
+  return '<li><span class="ic ' + s.st + '">' + ICON[s.st] + '</span><span>' + esc(s.t) + '</span>' + (s.lane ? '<span class="lk">' + LANE[s.lane] + '</span>' : '') + evChip(s.ev) + '</li>';
+}
+function cardHTML(v, extraTag) {
+  const open = !!S.open[v.id];
+  const [sl, sc] = STAT[v.status];
+  const chips = '<span class="st s-' + sc + '">' + sl + '</span><span class="chip">' + LANE[v.lane] + '</span>'
+    + (v.status === 'waiting' && v.waitSince ? '<span class="chip wait">' + waitLabel(v.waitSince) + '</span>' : '')
+    + (v.svSupport && v.status !== 'done' ? '<span class="chip svsup">SV 지원 전환</span>' : '')
+    + (v.conflict ? '<span class="chip conf">⚠ 기한 충돌</span>' : '')
+    + (extraTag ? '<span class="chip">' + extraTag + '</span>' : '');
+  let h = '<div class="card b-' + sc + '" id="card-' + v.id + '"><button class="ch" data-toggle="' + v.id + '" aria-expanded="' + open + '">'
+    + '<div class="l1"><span class="due">' + esc(v.dueLabel) + '</span><span class="sep">│</span><span class="ttl">' + esc(v.title) + '</span><span class="car">' + (open ? '접기 ▴' : '▾') + '</span></div>'
+    + '<div class="l2">▶ ' + esc(v.next) + '</div><div class="l3">' + chips + '</div></button>';
+  if (open) {
+    const lanes = [...new Set((v.steps || []).map(s => s.lane).filter(Boolean))].map(l => LANE[l]);
+    const steps = v.steps || [];
+    h += '<div class="cb">' + (v.note ? '<div class="note">' + v.note + '</div>' : '') + (v.extra || '')
+      + (v.questions && v.questions.length ? '<div class="incard-q">' + v.questions.map(q => qHTML(q)).join('') + '</div>' : '')
+      + '<h4>① 확인 순서</h4><ol>' + steps.slice(0, 4).map(stepLi).join('') + '</ol>'
+      + (steps.length > 4 ? '<details><summary class="lk" style="cursor:pointer">나머지 ' + (steps.length - 4) + '단계 ▸</summary><ol>' + steps.slice(4).map(stepLi).join('') + '</ol></details>' : '')
+      + '<h4>② 누가</h4><div>' + (lanes.length ? lanes.join(' · ') : LANE[v.lane]) + '</div>'
+      + '<h4>③ 예외 시 다음 행동</h4><ul>' + (v.exceptions || []).map(e => '<li>· ' + esc(e) + '</li>').join('') + '</ul>'
+      + '<h4>④ 완료 증빙</h4><ul>' + (v.evidence || []).map(e => '<li><span class="ic ' + e.st + '">' + ICON[e.st] + '</span><span>' + esc(e.t) + '</span>' + evChip(e.ev) + '</li>').join('') + '</ul>'
+      + '<h4>⑤ 정확한 출처</h4>' + (v.sources || []).map(s => '<button class="src" data-src="1">' + esc(s) + '</button>').join('')
+      + '<details class="hist"><summary>⑥ 이력 (' + (v.history || []).length + ')</summary><ul>' + (v.history || []).map(([a, b]) => '<li><span class="lk">' + esc(a) + '</span> ' + esc(b) + '</li>').join('') + '</ul></details>'
+      + '</div>';
+  }
+  return h + '</div>';
+}
+function nextCheck() { const ts = ['08:50', '13:30']; const n = ts.find(x => x > S.time); return n ? '다음 점검 ' + n : '다음 점검 내일 08:50'; }
+
+function render() {
+  const cards = buildAll();
+  const secd = cards.map(v => ({ v, s: section(v) }));
+  const qList = [];
+  const order = { now: 0, wait: 1, prep: 2, check: 3 };
+  secd.filter(x => (x.s || x.v.conflict) && x.v.questions && x.v.questions.length)
+    .sort((a, b) => (a.s ? order[a.s[0]] * 10 + (a.s[1] || 0) : 25) - (b.s ? order[b.s[0]] * 10 + (b.s[1] || 0) : 25))
+    .forEach(x => x.v.questions.forEach(q => qList.push({ q, card: x.v.title })));
+
+  let h = '<header><div class="hrow"><div class="hdate">' + md(S.date) + '(' + wd(S.date) + ') 강동1호점<span class="badge-demo">시안 · 가상</span></div>'
+    + '<div class="hmeta">갱신 ' + S.time + ' (가상 스냅샷)<br>' + nextCheck() + '</div></div>'
+    + '<div class="tabs"><button class="tab ' + (S.tab === 'today' ? 'on' : '') + '" data-tab="today">오늘</button><button class="tab ' + (S.tab === 'month' ? 'on' : '') + '" data-tab="month">월간·정기</button><button class="tab ' + (S.tab === 'q' ? 'on' : '') + '" data-tab="q">질문' + (qList.length ? '<span class="n">' + qList.length + '</span>' : '') + '</button></div>'
+    + '</header>' + demoHTML();
+
+  if (S.tab === 'today') h += todayHTML(secd, qList);
+  else if (S.tab === 'month') h += monthHTML(cards);
+  else h += '<section><div class="sh">확인할 것 ' + qList.length + '개 <small>확인된 것 · 미확인인 것만</small></div>' + (qList.length ? '<div class="qbox">' + qList.map(x => qHTML(x.q, x.card)).join('') + '</div>' : '<div class="empty">지금 물어볼 것이 없습니다.</div>') + '</section>';
+
+  h += rulesHTML();
+  document.getElementById('app').innerHTML = h;
+}
+
+function demoHTML() {
+  const times = ['08:42', '09:30', '09:55', '10:30', '13:30', '17:00'];
+  const qd = ['2026-12-11', '2026-12-14', '2026-12-16', '2026-12-18', '2026-12-21', '2026-12-23', '2026-12-29', '2026-12-31'];
+  return '<details class="demo"' + (S.demoOpen ? ' open' : '') + '><summary>시연 도구 (시안 전용)</summary>'
+    + '<div class="row"><b>날짜</b><input type="date" id="simDate" min="2026-12-01" max="2026-12-31" value="' + S.date + '">' + qd.map(x => '<button class="mini ' + (S.date === x ? 'on' : '') + '" data-date="' + x + '">' + md(x) + '</button>').join('') + '</div>'
+    + '<div class="row"><b>시각</b><select id="simTime">' + times.map(x => '<option ' + (S.time === x ? 'selected' : '') + '>' + x + '</option>').join('') + '</select></div>'
+    + '<div class="row"><b>심사조정</b><button class="mini" data-act="aud-none">자료 없음</button><button class="mini" data-act="aud-normal">정상</button><button class="mini" data-act="aud-diff">금액 불일치</button></div>'
+    + '<div class="row"><b>초기화</b><button class="mini" data-act="reset">답변 모두 지우기</button></div>'
+    + '<div class="row" style="color:#6b7280">데이터는 모두 가상이며 원본에 연결하지 않습니다. 누른 답변은 이 브라우저에만 저장됩니다.</div></details>';
+}
+
+function todayHTML(secd, qList) {
+  const laneOk = v => S.lane === 'all' || v.lane === S.lane;
+  const pick = n => secd.filter(x => x.s && x.s[0] === n && laneOk(x.v));
+  const now = pick('now').sort((a, b) => a.s[1] - b.s[1] || String(a.v.dueDate).localeCompare(String(b.v.dueDate)) || String(a.v.dueTime || '99').localeCompare(String(b.v.dueTime || '99')));
+  const prep = pick('prep').sort((a, b) => String(a.v.dueDate).localeCompare(String(b.v.dueDate)));
+  const check = pick('check');
+  const wait = pick('wait').sort((a, b) => (a.v.waitSince || '9').localeCompare(b.v.waitSince || '9'));
+  let h = '<div class="lanes">' + [['all', '전체']].concat(Object.entries(LANE)).map(([k, l]) => '<button class="' + (S.lane === k ? 'on' : '') + '" data-lane="' + k + '">' + l + '</button>').join('') + '</div>';
+  if (qList.length) h += '<section><div class="sh">❓ 물어볼 것 ' + qList.length + (qList.length > 2 ? ' <button data-tab="q">모두 보기 ▸</button>' : '') + '</div><div class="qbox">' + qList.slice(0, 2).map(x => qHTML(x.q, x.card)).join('') + '</div></section>';
+  h += '<section><div class="sh">■ 지금 처리 <small>' + Math.min(3, now.length) + ' / 전체 ' + now.length + '</small></div>';
+  if (!now.length) h += '<div class="empty">지금 처리할 일이 없습니다.</div>';
+  now.slice(0, 3).forEach(x => h += cardHTML(x.v, RANK_LABEL[x.s[1]]));
+  if (now.length > 3) {
+    h += '<button class="more" data-act="moreNow">' + (S.moreNow ? '접기 ▴' : '+ 지금 처리 ' + (now.length - 3) + '건 더 ▸') + '</button>';
+    if (S.moreNow) now.slice(3).forEach(x => h += cardHTML(x.v, RANK_LABEL[x.s[1]]));
+  }
+  h += '</section>';
+  h += foldSec('prep', '■ 미리 준비', '준비 기간 중', prep);
+  h += foldSec('check', '■ 확인만 필요', '증빙 확인만 남음', check);
+  h += foldSec('wait', '⏸ 대기 중', '근거 없이 사라지지 않음', wait);
+  return h;
+}
+function foldSec(id, title, sub, list) {
+  const open = !!S.sec[id];
+  let h = '<section><div class="sh">' + title + ' ' + list.length + ' <small>' + sub + '</small>' + (list.length ? '<button data-sec="' + id + '">' + (open ? '접기 ▴' : '펼치기 ▸') + '</button>' : '') + '</div>';
+  if (!list.length) return h + '<div class="empty">없음</div></section>';
+  if (open) list.forEach(x => h += cardHTML(x.v));
+  else h += '<div class="sumwrap">' + list.slice(0, 3).map(x => '<button class="sumline" data-open="' + x.v.id + '" data-osec="' + id + '"><span class="sd">' + esc(x.v.dueLabel) + '</span>' + esc(x.v.title) + ' · ' + esc(x.v.next) + '</button>').join('') + (list.length > 3 ? '<button class="sumline" data-sec="' + id + '" style="color:#2563eb">+ ' + (list.length - 3) + '건 더</button>' : '') + '</div>';
+  return h + '</section>';
+}
+
+function monthHTML(cards) {
+  const d = S.date, Y = +d.slice(0, 4), M = +d.slice(5, 7), N = new Date(Y, M, 0).getDate(), ym = d.slice(0, 7);
+  const inM = s => s && s.slice(0, 7) === ym;
+  const day = i => ym + '-' + pad(i);
+  const CYC = { all: '전체', month: '월', quarter: '분기', half: '반기', year: '연', adhoc: '수시' };
+  const cycOk = v => S.mf === 'all' || v.cycle === S.mf || (S.mf === 'month' && (v.cycle === 'day' || v.cycle === 'week'));
+  let h = '<div class="mf">' + Object.entries(CYC).map(([k, l]) => '<button class="mini ' + (S.mf === k ? 'on' : '') + '" data-mf="' + k + '">' + l + '</button>').join('') + '</div>';
+  // 타임라인
+  const rows = cards.filter(v => v.tl && cycOk(v) && v.cycle !== 'adhoc');
+  h += '<section><div class="sh">' + M + '월 언제 움직이나 <small>준비 시작 → 마감</small></div><div class="tl">';
+  h += '<div class="tlr"><span class="lb"></span><div class="cells hd">' + Array.from({ length: N }, (_, i) => '<i>' + ((i + 1) % 5 === 0 || i === 0 ? i + 1 : '') + '</i>').join('') + '</div></div>';
+  rows.forEach(v => {
+    const tl = v.tl;
+    const cells = Array.from({ length: N }, (_, i) => {
+      const s = day(i + 1); let c = '';
+      if (tl.marks === 'daily') c = 'm';
+      if (tl.marks === 'weekdays' && !isWE(s)) c = 'm';
+      if (tl.marks === 'fridays' && D(s).getDay() === 5) c = 'd';
+      if (tl.prep && s >= tl.prep[0] && s <= tl.prep[1]) c = 'p';
+      if (tl.active && s >= tl.active[0] && s <= tl.active[1]) c = 'a';
+      if (tl.dues && tl.dues.includes(s)) c = tl.conflict ? 'd2' : 'd';
+      return '<i class="' + c + (s === d ? ' today' : '') + '">' + (tl.conflict && tl.dues.includes(s) ? '?' : '') + '</i>';
+    }).join('');
+    const outside = tl.dues && tl.dues.length && !tl.dues.some(inM) && !tl.marks ? ' → ' + md(tl.dues[0]) : '';
+    h += '<div class="tlr"><span class="lb" title="' + esc(v.title) + '">' + esc(v.title.replace(/\s*\(.*?\)/g, '')) + outside + '</span><div class="cells">' + cells + '</div></div>';
+  });
+  h += '<div class="legend"><span><i style="background:#e0e7ff"></i>미리 준비</span><span><i style="background:#fdba74"></i>처리 기간</span><span><i style="background:#1f2937"></i>마감</span><span><i style="background:#dc2626"></i>기한 충돌</span><span><i style="background:#cbd5e1"></i>매일·평일</span><span><i style="outline:2px solid #2563eb"></i>오늘</span></div></div></section>';
+  // 분기·반기·연 단계
+  const stg = cards.filter(v => v.stages && cycOk(v));
+  if (stg.length) h += '<section><div class="sh">분기·반기·연 업무 단계 <small>● 증빙 ◐ 주장만 ○ 미착수 – 해당 없음</small></div><div class="sumwrap">' + stg.map(v => '<button class="sumline" data-open="' + v.id + '"><span class="sd">' + esc(v.dueLabel) + '</span>' + esc(v.title) + '<br>' + v.stages.map(s => ICON[s.v] + ' ' + s.name).join(' · ') + '</button>').join('') + '</div></section>';
+  // 충돌
+  const conf = cards.filter(v => v.conflict);
+  if (conf.length && (S.mf === 'all' || S.mf === 'month')) h += '<section><div class="sh">충돌 · 확인 필요 기준 ' + conf.length + '</div>' + conf.map(v => cardHTML(v)).join('') + '</section>';
+  // 날짜 없는 업무
+  const und = cards.filter(v => v.undated && cycOk(v));
+  if (S.mf === 'all' || S.mf === 'adhoc' || S.mf === 'month') {
+    h += '<section><div class="sh">날짜를 정하지 않은 업무 <small>원문 표시 · 날짜 만들지 않음</small></div>' + und.map(v => cardHTML(v)).join('')
+      + '<div class="sumwrap">' + UNDATED.map(u => '<div class="sumline" style="cursor:default"><b>' + esc(u.t) + '</b><br><span style="color:#6b7280">' + esc(u.d) + '</span></div>').join('') + '</div></section>';
+  }
+  // 카드 목록 (주기별)
+  const groups = [['day', '일별'], ['week', '주별'], ['month', '월별'], ['quarter', '분기'], ['half', '반기'], ['year', '연도'], ['adhoc', '수시 (팀장 지시 · 관찰메모 · 상담 대조)']];
+  h += '<section><div class="sh">전체 카드 <small>오늘 화면과 같은 카드 · 완료도 표시</small></div>';
+  groups.forEach(([c, l]) => { const list = cards.filter(v => v.cycle === c && cycOk(v) && !v.undated && !v.conflict); if (list.length) h += '<div class="grp">' + l + '</div>' + list.map(v => cardHTML(v)).join(''); });
+  return h + '</section>';
+}
+
+function rulesHTML() {
+  return '<details class="rules"><summary>시안 규칙과 가정 (확인용)</summary><ul>'
+    + '<li><b>결정 1 적용</b> — 지금 처리 순서: 기한 지남 → 오늘 시각 마감 → 팀장 즉시 지시 → 오늘 마감. 시안에서 덧붙인 규칙: 그다음 SV 지원 전환, 기간형 업무(예: 심사조정 15~20일)의 처리 기간 중. 최대 3건, 나머지는 "N건 더".</li>'
+    + '<li><b>결정 2 적용</b> — 점검 08:50 · 13:30 (머리글에 다음 점검 표시). 월별 업무는 마감 5영업일 전부터, 분기·반기·연 업무는 3주 전부터 "미리 준비".</li>'
+    + '<li><b>결정 3 적용</b> — 일별: 마감 1시간 전까지 센터장 회신 없음 / 월별 이상: 마감 2영업일 전까지 자료 없음 → "SV 지원 전환". ⚠ 구인현황은 확인 창이 09:00에 시작해서, 규칙을 그대로 쓰면 09:00에 바로 전환됩니다.</li>'
+    + '<li>영업일 계산은 토·일만 제외 (공휴일 미반영). 휴일에 걸린 마감의 처리 기준은 미확인이라 원문 날짜 그대로 표시.</li>'
+    + '<li>상태: 시트 체크 · 채팅 "했습니다"는 ◐(주장)로만 표시하고 완료로 치지 않습니다. 완료는 문서 확인 또는 SV 직접 확인(일시)이 있을 때만.</li>'
+    + '<li>주말 구인현황 "해당 없음", 주별 수기 마감 금요일, 각 업무 담당 레인 일부는 시안 가정입니다.</li>'
+    + '<li>모든 금액 · 지원자 · 어르신(A·B) · 링크는 가상입니다. 출처를 누르면 실제로는 해당 탭·행 / 메시지로 이동할 자리입니다.</li>'
+    + '<li>날짜 선택은 12월만 지원합니다 (지난 주기 이월은 실제 연동 단계에서 설계).</li>'
+    + '</ul></details>';
+}
+
+// ---------- 이벤트 ----------
+let toastT;
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+function setAudit(mode) {
+  if (S.date.slice(8) < '15') S.date = S.date.slice(0, 8) + '16';
+  const k = 'aud:' + S.date.slice(0, 7);
+  Object.keys(S.answers).filter(x => x.startsWith(k)).forEach(x => delete S.answers[x]);
+  if (mode === 'none') setA(k + ':notice', 'no');
+  else { setA(k + ':notice', 'yes'); setA(k + ':match', mode === 'normal' ? 'same' : 'diff'); }
+  S.tab = 'today'; S.open.aud = true; S.moreNow = true; S.lane = 'all'; save(); render();
+  const el = document.getElementById('card-aud'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+function copyText(txt) {
+  const done = () => toast('보고 문안을 복사했습니다 (시안: 전송하지 않음)');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => fallbackCopy(txt, done));
+  else fallbackCopy(txt, done);
+}
+function fallbackCopy(txt, done) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { alert(txt); } ta.remove(); }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a],[data-toggle],[data-tab],[data-lane],[data-mf],[data-sec],[data-src],[data-act],[data-date],[data-open]');
+  if (!b) return;
+  const ds = b.dataset;
+  if (ds.a) { setA(ds.a, ds.v); save(); render(); return; }
+  if (ds.toggle) { S.open[ds.toggle] = !S.open[ds.toggle]; render(); return; }
+  if (ds.tab) { S.tab = ds.tab; save(); render(); window.scrollTo(0, 0); return; }
+  if (ds.lane) { S.lane = ds.lane; save(); render(); return; }
+  if (ds.mf) { S.mf = ds.mf; save(); render(); return; }
+  if (ds.open) { if (ds.osec) S.sec[ds.osec] = true; S.open[ds.open] = true; render(); const el = document.getElementById('card-' + ds.open); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  if (ds.sec) { S.sec[ds.sec] = !S.sec[ds.sec]; render(); return; }
+  if (ds.src) { toast('시안: 원본에 연결하지 않습니다 (실제에선 해당 탭·행 / 메시지로 이동)'); return; }
+  if (ds.date) { S.date = ds.date; save(); render(); return; }
+  if (ds.act === 'moreNow') { S.moreNow = !S.moreNow; render(); return; }
+  if (ds.act === 'copyReport') { copyText(recReport()); return; }
+  if (ds.act === 'reset') { if (confirm('이 브라우저에 저장된 시안 답변을 모두 지울까요?')) { S.answers = {}; save(); render(); } return; }
+  if (ds.act && ds.act.startsWith('aud-')) { setAudit(ds.act.slice(4)); return; }
+});
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('demo')) S.demoOpen = e.target.open; }, true);
+document.addEventListener('change', e => {
+  if (e.target.id === 'simDate' && e.target.value) { S.date = e.target.value; save(); render(); }
+  if (e.target.id === 'simTime') { S.time = e.target.value; save(); render(); }
+});
+render();
+</script>
+</body>
+</html>
