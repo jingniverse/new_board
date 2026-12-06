@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '1단계 v0.1';
+const VERSION = '1단계 v0.2';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그'
@@ -222,7 +222,10 @@ function writeTasks(tasks) {
     return TASK_H.map(function (h) { return r[h] === undefined ? '' : r[h]; });
   });
   sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), TASK_H.length).clearContent();
-  if (rows.length) sh.getRange(2, 1, rows.length, TASK_H.length).setValues(rows);
+  if (rows.length) {
+    sh.getRange(2, 1, rows.length, TASK_H.length).setValues(rows).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setVerticalAlignment('top');
+    sh.setRowHeights(2, rows.length, 21);
+  }
   dropdown(sh, TASK_H.indexOf('종류') + 1, ['①', '②', '③']);
   dropdown(sh, TASK_H.indexOf('기록형') + 1, ['외부', '내부']);
   dropdown(sh, TASK_H.indexOf('알림') + 1, ['Y', 'N']);
@@ -235,7 +238,7 @@ function guessPeriod(tab, b, c) {
   if (/수시/.test(t)) return '수시';
   if (/반기/.test(t)) return '반기';
   if (/분기/.test(t)) return '분기';
-  if (/매년|연간|연별|년도|연\s*\d회|\(연\)/.test(t)) return '연';
+  if (/매년|연간|연별|연도|년도|연\s*\d회|\(연\)/.test(t)) return '연';
   if (/매월|월별|월간|익월|당월|\(월\)/.test(t)) return '월';
   if (/매주|주별|주간|\(주\)/.test(t)) return '주';
   if (/매일|일별|일일|\(일\)/.test(t)) return '일';
@@ -376,7 +379,7 @@ function loadDone() {
 
 // ───────────────────────── 팀장 지시 (구글챗) ─────────────────────────
 function fetchChat() {
-  const leaders = splitList(cfg('팀장 사용자ID'));
+  const leaders = splitList(cfg('팀장 사용자ID')).map(userId);
   if (!leaders.length) { log('채팅', '팀장 사용자ID가 비어 있어 건너뜀'); return '팀장 사용자ID를 먼저 설정'; }
   const props = PropertiesService.getScriptProperties();
   const last = props.getProperty('chatLastRead') || new Date(Date.now() - 3 * 864e5).toISOString();
@@ -386,7 +389,7 @@ function fetchChat() {
   const byKey = {};
   table.rows.forEach(function (r, i) { byKey[r['키']] = i; });
   const ctx = {
-    leaders: leaders, me: cfg('내 사용자ID'), nick: splitList(cfg('내 호칭')),
+    leaders: leaders, me: cfg('내 사용자ID') ? userId(cfg('내 사용자ID')) : '', nick: splitList(cfg('내 호칭')),
     gd: splitList(cfg('강동 키워드')), kw: splitList(cfg('지시 키워드'))
   };
   let added = 0, merged = 0;
@@ -716,6 +719,7 @@ function cfg(label) {
 }
 function num(v, def) { const n = Number(v); return isFinite(n) && v !== '' ? n : def; }
 function splitList(s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(String); }
+function userId(s) { s = String(s).trim(); return /^users\//.test(s) ? s : 'users/' + s; }
 function cell(v) { return String(v == null ? '' : v).trim(); }
 function quoteTab(t) { return "'" + t.replace(/'/g, "''") + "'"; }
 
