@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '1단계 v0.2';
+const VERSION = '1단계 v0.3';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그'
@@ -52,6 +52,7 @@ function onOpen() {
     .addSeparator()
     .addItem('지금 가져오기 (업무 + 채팅)', 'fetchNow')
     .addItem('선택한 줄 완료 기록 쓰기', 'startRecord')
+    .addItem('채팅 처음부터 다시 읽기 (최근 7일)', 'resetChatRead')
     .addSeparator()
     .addItem('시험: 아침 요약', 'morningDigest')
     .addItem('시험: 강한 알람 검사', 'strongCheck')
@@ -143,7 +144,13 @@ function fetchNow() {
   [['업무', fetchTasks], ['채팅', fetchChat]].forEach(function (p) {
     try { msgs.push(p[0] + ': ' + p[1]()); } catch (e) { msgs.push(p[0] + ' 실패: ' + e.message); log(p[0] + ' 실패', e.message); }
   });
-  toast(msgs.join(' / '));
+  toast(msgs.join(' / ') + ' (' + VERSION + ')');
+}
+
+/** 채팅을 최근 7일치부터 다시 읽기 (이미 있는 줄은 그대로, 같은 스레드는 합쳐짐) */
+function resetChatRead() {
+  PropertiesService.getScriptProperties().setProperty('chatLastRead', new Date(Date.now() - 7 * 864e5).toISOString());
+  toast('채팅: ' + fetchChat());
 }
 
 // ───────────────────────── 업무 가져오기 ─────────────────────────
@@ -224,7 +231,7 @@ function writeTasks(tasks) {
   sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), TASK_H.length).clearContent();
   if (rows.length) {
     sh.getRange(2, 1, rows.length, TASK_H.length).setValues(rows).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setVerticalAlignment('top');
-    sh.setRowHeights(2, rows.length, 21);
+    sh.setRowHeightsForced(2, rows.length, 21);
   }
   dropdown(sh, TASK_H.indexOf('종류') + 1, ['①', '②', '③']);
   dropdown(sh, TASK_H.indexOf('기록형') + 1, ['외부', '내부']);
