@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '1단계 v0.5';
+const VERSION = '1단계 v0.6';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그'
@@ -257,7 +257,7 @@ function guessPeriod(tab, b, c) {
 function guessRule(period, b) {
   const t = String(b || '').replace(/\s+/g, ' ');
   if (/수령|접수\s*후|받은\s*후/.test(t)) return '수령일 대기';
-  if (/\d+\s*(일|개월)\s*(이내|경과|후)|경과\s*시|포함\s*\d+\s*일/.test(t)) return '날짜 없음';   // "청구일 포함 3일", "1개월 경과" 같은 상대 기한
+  if (/\d+\s*(일|개월)\s*(이내|경과|후)|경과\s*시|포함\s*\d+\s*일/.test(t) && !/매\s*(월|년|분기|반기)|마지막|익월|당월/.test(t)) return '날짜 없음';   // "청구일 포함 3일", "1개월 경과" 같은 상대 기한
   const range = t.match(/(\d{1,2})\s*일?\s*[~∼\-]\s*(\d{1,2})\s*일/);
   const md = t.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
   const monthOnly = t.match(/(\d{1,2})\s*월(?!\s*\d)/);
