@@ -1,0 +1,784 @@
+/**
+ * 알리미 1단계 (v0.1)
+ * - 내 회사 계정의 "중계 시트"에 붙이는 스크립트입니다. 원본 업무관리 시트에는 붙이지 않습니다.
+ * - 원본 시트와 구글챗은 읽기만 합니다. 이 중계 시트에만 씁니다.
+ * - 처음에는 시험 모드: 메일을 보내지 않고 '시험결과' 탭에만 적습니다.
+ * - 메일 문구에는 금액·어르신 이름·채팅 원문을 넣지 않습니다.
+ */
+
+// ───────────────────────── 기본값 ─────────────────────────
+const VERSION = '1단계 v0.1';
+const TAB = {
+  SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
+  TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그'
+};
+const STATUS = ['준비 전', '자료 대기', '확인 필요', '증빙 확인 완료', '해당 없음'];
+const DONE = ['증빙 확인 완료', '해당 없음'];
+const HOLIDAY_CAL = 'ko.south_korea#holiday@group.v.calendar.google.com';
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+
+const SETTINGS = [
+  ['원본 시트 주소', '', '업무관리 시트 주소 전체를 붙여넣기'],
+  ['읽을 탭', '', '비우면 전체 탭. 여러 개는 쉼표로 구분'],
+  ['시험 모드', '켜짐', '켜짐 = 메일 안 보내고 시험결과 탭에만 적음 / 꺼짐 = 실제 메일 발송'],
+  ['알림 받을 메일', '', '비우면 내 회사 메일'],
+  ['팀장 사용자ID', '', '보낸사람확인 탭에서 찾아 붙여넣기 (users/숫자). 여러 명은 쉼표'],
+  ['내 사용자ID', '', '보낸사람확인 탭에서 내가 보낸 메시지의 ID'],
+  ['내 호칭', '', '채팅에서 나를 부르는 말. 여러 개는 쉼표 (예: 이름, 이름님)'],
+  ['강동 키워드', '강동', '쉼표로 구분'],
+  ['지시 키워드', '부탁,해 주세요,해주세요,해줘,까지,요청,제출,올려,회신,확인 바랍니다,필수,마감', '쉼표로 구분'],
+  ['강한 알람 간격(시간)', '1', '1 또는 2'],
+  ['미리 알림 ① SV 혼자(영업일)', '5', ''],
+  ['미리 알림 ② 센터장 필요(영업일)', '10', ''],
+  ['미리 알림 ③ 일정 잡기(일)', '28', ''],
+  ['외부 기록 경고 시작(영업일 전)', '5', '외부 기록형은 이때부터 강한 알람'],
+  ['추가 휴일', '', '회사 휴무일 등. 2026-12-31 형식, 쉼표로 구분'],
+  ['알림 시작일', '', '이 날짜 전에 마감된 지난 주기는 "놓침"으로 치지 않음 (처음 설정한 날)']
+];
+
+const TASK_H = ['키', '탭', '시작행', '기한(B)', '업무명(C)', '세부 단계(D)', '확인(E)', '주기',
+  '마감규칙', '규칙 출처', '종류', '기록형', '알림', '다음 마감', '원래 마감(휴일 전)', '알림 시작', '오늘 상태', '메모', '가져온 시각'];
+const LEAD_H = ['키', '받은 시각', '채팅방', '분류', '원문', '마감', '마감 근거', '상태', '내 일?', '후속', '보낸사람ID', '최근 시각', '메모'];
+const REC_H = ['기록 시각', '키', '업무명', '마감일', '상태', '① 어떻게 해결', '② 자료 어디 보관', '③ 앞으로', '증빙(파일·사진 위치)'];
+const TEST_H = ['시각', '종류', '받는 곳', '제목', '본문'];
+const USER_COLS = ['마감규칙', '규칙 출처', '종류', '기록형', '알림', '메모'];
+
+// ───────────────────────── 메뉴 ─────────────────────────
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('알리미')
+    .addItem('① 처음 설정 (탭 만들기)', 'setup')
+    .addItem('② 원본 구조 확인', 'probeStructure')
+    .addItem('③ 채팅 보낸사람 확인', 'listRecentSenders')
+    .addSeparator()
+    .addItem('지금 가져오기 (업무 + 채팅)', 'fetchNow')
+    .addItem('선택한 줄 완료 기록 쓰기', 'startRecord')
+    .addSeparator()
+    .addItem('시험: 아침 요약', 'morningDigest')
+    .addItem('시험: 강한 알람 검사', 'strongCheck')
+    .addItem('시험: 17시 알림', 'eveningCheck')
+    .addSeparator()
+    .addItem('예약 실행 켜기', 'installTriggers')
+    .addItem('예약 실행 끄기', 'removeTriggers')
+    .addToUi();
+}
+
+// ───────────────────────── 처음 설정 ─────────────────────────
+function setup() {
+  const ss = SpreadsheetApp.getActive();
+  const set = ensureSheet(TAB.SET, ['항목', '값', '설명']);
+  if (set.getLastRow() < 2) {
+    set.getRange(2, 1, SETTINGS.length, 3).setValues(SETTINGS);
+    set.getRange('B5').setValue(myEmail());
+    set.getRange(SETTINGS.length + 1, 2).setNumberFormat('@').setValue(ymd(new Date()));
+    set.setColumnWidth(1, 220).setColumnWidth(2, 380).setColumnWidth(3, 420);
+  }
+  ensureSheet(TAB.TASK, TASK_H);
+  const lead = ensureSheet(TAB.LEAD, LEAD_H);
+  const rec = ensureSheet(TAB.REC, REC_H);
+  ensureSheet(TAB.TEST, TEST_H);
+  ensureSheet(TAB.LOG, ['시각', '작업', '내용']);
+
+  dropdown(lead, LEAD_H.indexOf('상태') + 1, STATUS);
+  dropdown(lead, LEAD_H.indexOf('내 일?') + 1, ['맞음', '아님']);
+  dropdown(rec, REC_H.indexOf('상태') + 1, STATUS);
+
+  const first = ss.getSheetByName('시트1') || ss.getSheetByName('Sheet1');
+  if (first && first.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(first);
+  ss.setActiveSheet(set);
+  log('처음 설정', VERSION);
+  toast('탭을 만들었습니다. 설정 탭 B2칸에 원본 시트 주소를 넣어 주세요.');
+}
+
+// ───────────────────────── 원본 구조 확인 (내용 대신 모양만) ─────────────────────────
+function probeStructure() {
+  const id = sourceId();
+  const titles = listTabs(id);
+  const res = Sheets.Spreadsheets.Values.batchGet(id, { ranges: titles.map(function (t) { return quoteTab(t) + '!B1:E15'; }) });
+  const out = [['탭', '줄', 'B', 'C', 'D', 'E']];
+  res.valueRanges.forEach(function (vr, i) {
+    const rows = vr.values || [];
+    if (!rows.length) { out.push([titles[i], '-', '(비어 있음)', '', '', '']); return; }
+    rows.forEach(function (r, j) {
+      out.push([titles[i], j + 1, shape(r[0]), shape(r[1]), shape(r[2]), shape(r[3])]);
+    });
+  });
+  const sh = resetSheet(TAB.PROBE);
+  sh.getRange(1, 1, out.length, 6).setValues(out);
+  sh.getRange(1, 8, 6, 1).setValues([['읽는 법'], ['· = 빈칸'], ['날짜 = 날짜처럼 보임'], ['숫자 = 숫자'], ['글N = 글자 N자 (내용은 안 적음)'], ['이 탭은 캡처해서 보내도 안전합니다']]);
+  sh.setFrozenRows(1);
+  log('구조 확인', titles.length + '개 탭');
+  toast('구조확인 탭을 만들었습니다. 캡처해서 보내 주세요.');
+}
+
+function shape(v) {
+  const s = cell(v);
+  if (!s) return '·';
+  if (/^\d{4}[-.\/]\d{1,2}[-.\/]\d{1,2}/.test(s) || /^\d{1,2}[\/.]\d{1,2}$/.test(s)) return '날짜';
+  if (/^-?[\d,]+(\.\d+)?$/.test(s)) return '숫자';
+  return '글' + s.length;
+}
+
+// ───────────────────────── 채팅 보낸사람 확인 ─────────────────────────
+function listRecentSenders() {
+  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  const out = [['시각', '채팅방', '보낸사람ID', '글 앞부분(20자)']];
+  listSpaces().filter(function (s) { return !s.lastActiveTime || s.lastActiveTime > since; })
+    .slice(0, 30).forEach(function (s) {
+      const r = Chat.Spaces.Messages.list(s.name, { filter: 'createTime > "' + since + '"', pageSize: 20, orderBy: 'createTime desc' });
+      (r.messages || []).forEach(function (m) {
+        out.push([kst(m.createTime), spaceLabel(s), (m.sender && m.sender.name) || '', (m.text || '').replace(/\s+/g, ' ').slice(0, 20)]);
+      });
+    });
+  const sh = resetSheet(TAB.SENDER);
+  sh.getRange(1, 1, out.length, 4).setValues(out);
+  sh.getRange(1, 6, 4, 1).setValues([['쓰는 법'], ['1) 팀장님이 보낸 글을 찾아 보낸사람ID(users/숫자)를 복사'], ['2) 설정 탭 "팀장 사용자ID"에 붙여넣기 (내 글의 ID는 "내 사용자ID"에)'], ['⚠ 이 탭에는 글 앞부분이 보이니 캡처해서 보내지 마세요. 다 쓰면 탭을 지워도 됩니다.']]);
+  sh.setFrozenRows(1);
+  log('보낸사람 확인', (out.length - 1) + '건');
+  toast('보낸사람확인 탭을 만들었습니다.');
+}
+
+// ───────────────────────── 지금 가져오기 ─────────────────────────
+function fetchNow() {
+  const msgs = [];
+  [['업무', fetchTasks], ['채팅', fetchChat]].forEach(function (p) {
+    try { msgs.push(p[0] + ': ' + p[1]()); } catch (e) { msgs.push(p[0] + ' 실패: ' + e.message); log(p[0] + ' 실패', e.message); }
+  });
+  toast(msgs.join(' / '));
+}
+
+// ───────────────────────── 업무 가져오기 ─────────────────────────
+function fetchTasks() {
+  const id = sourceId();
+  const titles = listTabs(id);
+  const want = splitList(cfg('읽을 탭'));
+  const use = want.length ? titles.filter(function (t) { return want.indexOf(t) >= 0; }) : titles;
+  const res = Sheets.Spreadsheets.Values.batchGet(id, { ranges: use.map(function (t) { return quoteTab(t) + '!B:E'; }) });
+  let tasks = [];
+  res.valueRanges.forEach(function (vr, i) { tasks = tasks.concat(groupRows(use[i], vr.values || [])); });
+  writeTasks(tasks);
+  PropertiesService.getScriptProperties().setProperty('lastTaskFetch', String(Date.now()));
+  log('업무 가져오기', tasks.length + '건');
+  return tasks.length + '건';
+}
+
+/** B~E를 한 덩어리로. B·C가 빈 줄은 앞 업무의 세부 단계로 붙임 */
+function groupRows(tab, rows) {
+  const out = [];
+  let cur = null;
+  rows.forEach(function (r, i) {
+    const b = cell(r[0]), c = cell(r[1]), d = cell(r[2]), e = cell(r[3]);
+    if (!b && !c && !d && !e) return;
+    if (isHeader(b, c)) return;
+    if (b || c || !cur) {
+      cur = { tab: tab, row: i + 1, b: b, c: c, d: d ? [d] : [], e: e ? [e] : [] };
+      out.push(cur);
+    } else {
+      if (d) cur.d.push(d);
+      if (e) cur.e.push(e);
+    }
+  });
+  const seen = {};
+  out.forEach(function (t) {
+    let k = tab + '|' + (t.c ? t.c.replace(/\s+/g, ' ').slice(0, 60) : 'r' + t.row);
+    if (seen[k]) { seen[k]++; k += '#' + seen[k]; } else seen[k] = 1;
+    t.key = k;
+  });
+  return out;
+}
+
+function isHeader(b, c) {
+  return /^(기한|마감|일정|주기)$/.test(b) && /^(업무|업무명|업무 내용|내용|구분)$/.test(c);
+}
+
+function writeTasks(tasks) {
+  const sh = ensureSheet(TAB.TASK, TASK_H);
+  const old = readTable(sh);
+  const byKey = {};
+  old.rows.forEach(function (r) { byKey[r['키']] = r; });
+  const H = holidays();
+  const done = loadDone();
+  const today = d0(new Date());
+  const now = stamp(new Date());
+
+  const rows = tasks.map(function (t) {
+    const prev = byKey[t.key] || {};
+    const period = guessPeriod(t.tab, t.b, t.c);
+    const text = [t.b, t.c].concat(t.d, t.e).join(' ');
+    let rule = prev['마감규칙'], src = prev['규칙 출처'];
+    if (!rule || (src === '자동 추정' && prev['기한(B)'] !== t.b)) { rule = guessRule(period, t.b); src = '자동 추정'; }
+    const r = {
+      '키': t.key, '탭': t.tab, '시작행': t.row, '기한(B)': t.b, '업무명(C)': t.c,
+      '세부 단계(D)': t.d.join('\n'), '확인(E)': t.e.join('\n'), '주기': period,
+      '마감규칙': rule, '규칙 출처': src,
+      '종류': prev['종류'] || guessKind(text), '기록형': prev['기록형'] || guessRecordType(text),
+      '알림': prev['알림'] || (['월', '분기', '반기', '연'].indexOf(period) >= 0 ? 'Y' : 'N'),
+      '메모': prev['메모'] || '', '가져온 시각': now
+    };
+    const info = taskInfo(r, today, H, done);
+    r['다음 마감'] = info.due ? ymd(info.due) : '';
+    r['원래 마감(휴일 전)'] = info.raw && ymd(info.raw) !== ymd(info.due) ? ymd(info.raw) : '';
+    r['알림 시작'] = info.start ? ymd(info.start) : '';
+    r['오늘 상태'] = info.label || '';
+    return TASK_H.map(function (h) { return r[h] === undefined ? '' : r[h]; });
+  });
+  sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), TASK_H.length).clearContent();
+  if (rows.length) sh.getRange(2, 1, rows.length, TASK_H.length).setValues(rows);
+  dropdown(sh, TASK_H.indexOf('종류') + 1, ['①', '②', '③']);
+  dropdown(sh, TASK_H.indexOf('기록형') + 1, ['외부', '내부']);
+  dropdown(sh, TASK_H.indexOf('알림') + 1, ['Y', 'N']);
+  dropdown(sh, TASK_H.indexOf('규칙 출처') + 1, ['자동 추정', '내가 수정']);
+}
+
+// ───────────────────────── 추정 규칙 (설정 탭·업무목록에서 고칠 수 있음) ─────────────────────────
+function guessPeriod(tab, b, c) {
+  const t = tab + ' ' + b + ' ' + c;
+  if (/수시/.test(t)) return '수시';
+  if (/반기/.test(t)) return '반기';
+  if (/분기/.test(t)) return '분기';
+  if (/매년|연간|연별|년도|연\s*\d회|\(연\)/.test(t)) return '연';
+  if (/매월|월별|월간|익월|당월|\(월\)/.test(t)) return '월';
+  if (/매주|주별|주간|\(주\)/.test(t)) return '주';
+  if (/매일|일별|일일|\(일\)/.test(t)) return '일';
+  return '모름';
+}
+
+function guessRule(period, b) {
+  const t = String(b || '').replace(/\s+/g, ' ');
+  if (/수령|접수\s*후|받은\s*후/.test(t)) return '수령일 대기';
+  const range = t.match(/(\d{1,2})\s*[~∼\-]\s*(\d{1,2})\s*일/);
+  const md = t.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+  const end = /말일|월말/.test(t);
+  const day = t.match(/(\d{1,2})\s*일/);
+  if (period === '월') {
+    if (range) return '매월 ' + (+range[1]) + '~' + (+range[2]) + '일';
+    if (end) return '매월 말일';
+    if (day) return '매월 ' + (+day[1]) + '일';
+  }
+  if (period === '분기') {
+    if (end) return '매년 3,6,9,12월 말일';
+    if (day) return '매년 1,4,7,10월 ' + (+day[1]) + '일';
+  }
+  if (period === '반기') {
+    if (end) return '매년 6,12월 말일';
+    if (day) return '매년 1,7월 ' + (+day[1]) + '일';
+  }
+  if (period === '연' && md) return '매년 ' + (+md[1]) + '월 ' + (+md[2]) + '일';
+  if (period === '주') { const w = t.match(/([월화수목금])요일/); if (w) return '매주 ' + w[1]; }
+  if (period === '일') { const tm = t.match(/\d{1,2}:\d{2}/); return '매일' + (tm ? ' ' + tm[0] : ''); }
+  return '날짜 없음';
+}
+
+function guessKind(text) {
+  if (/회의|교육|방문|평가|간담회|일정\s*조율/.test(text)) return '③';
+  if (/센터장/.test(text)) return '②';
+  return '①';
+}
+
+function guessRecordType(text) {
+  return /전산|공단|시군구|청구|신고|보고|등록|입력|제출|롱텀|이지케어/.test(text) ? '외부' : '내부';
+}
+
+/** 마감규칙 글자를 해석. 알림 대상은 monthly / yearly(분기·반기 포함)만 */
+function parseRule(rule) {
+  const t = String(rule || '').replace(/\s+/g, ' ').trim();
+  let m;
+  if ((m = t.match(/^매월 (\d{1,2})~(\d{1,2})일/))) return { kind: 'monthly', from: +m[1], day: +m[2] };
+  if (/^매월 말일/.test(t)) return { kind: 'monthly', day: 'end' };
+  if ((m = t.match(/^매월 (\d{1,2})일/))) return { kind: 'monthly', day: +m[1] };
+  if ((m = t.match(/^매년 ([\d,\s]+)월 말일/))) return { kind: 'yearly', months: nums(m[1]), day: 'end' };
+  if ((m = t.match(/^매년 ([\d,\s]+)월 (\d{1,2})일/))) return { kind: 'yearly', months: nums(m[1]), day: +m[2] };
+  if ((m = t.match(/^매주 ([월화수목금토일])/))) return { kind: 'weekly', weekday: WD.indexOf(m[1]) };
+  if (/^매일/.test(t)) return { kind: 'daily' };
+  return { kind: 'none' };
+}
+
+function nums(s) { return s.split(',').map(function (x) { return +x.trim(); }).filter(function (x) { return x >= 1 && x <= 12; }); }
+
+/** from~to 사이의 마감일 목록 [{raw, due, from}] (due = 휴일이면 앞 영업일) */
+function dueDates(p, from, to, H) {
+  const out = [];
+  if (p.kind !== 'monthly' && p.kind !== 'yearly') return out;
+  for (let y = from.getFullYear(); y <= to.getFullYear(); y++) {
+    for (let mo = 0; mo < 12; mo++) {
+      if (p.kind === 'yearly' && p.months.indexOf(mo + 1) < 0) continue;
+      const last = new Date(y, mo + 1, 0).getDate();
+      const raw = new Date(y, mo, p.day === 'end' ? last : Math.min(p.day, last));
+      if (raw < from || raw > to) continue;
+      out.push({ raw: raw, due: prevBiz(raw, H), from: p.from ? new Date(y, mo, Math.min(p.from, last)) : null });
+    }
+  }
+  return out;
+}
+
+/** 업무 한 줄의 오늘 기준 상태 */
+function taskInfo(r, today, H, done) {
+  const p = parseRule(r['마감규칙']);
+  const info = { due: null, raw: null, start: null, label: '', level: '', section: '', reason: '' };
+  if (p.kind === 'none') { info.label = r['마감규칙'] === '수령일 대기' ? '수령일 대기' : '날짜 없음'; return info; }
+  if (p.kind === 'weekly' || p.kind === 'daily') { info.label = '2단계(일·주 알림)에서 처리'; return info; }
+  const list = dueDates(p, addDays(today, -120), addDays(today, 400), H);
+  const isDone = function (d) { return !!done[r['키'] + '|' + ymd(d)]; };
+  const ext = r['기록형'] === '외부';
+
+  // 지난 주기 미완료 (최근 92일 이내)
+  const since = cfg('알림 시작일') ? dateKey(cfg('알림 시작일')) : '0000';
+  const prev = list.filter(function (x) { return x.due < today && today - x.due <= 92 * 864e5 && ymd(x.due) >= since; }).pop();
+  if (prev && !isDone(prev.due)) {
+    info.due = prev.due; info.raw = prev.raw; info.section = '놓침';
+    const fri1 = nextWeekday(prev.due, 5);
+    if (ext) { info.level = 'strong'; info.reason = '외부 기록 마감 지남'; }
+    else if (today > fri1) { info.level = 'strong'; info.reason = '내부 서면 마감 후 금요일 지남 → 격상'; }
+    else { info.level = 'normal'; info.reason = '내부 서면 마감 지남 (금요일 정리)'; }
+    info.label = '⚠ 마감 지남 (' + ymd(prev.due) + ')';
+    info.start = startOf(r, prev, H);
+    return info;
+  }
+  const next = list.filter(function (x) { return x.due >= today; })[0];
+  if (!next) return info;
+  info.due = next.due; info.raw = next.raw; info.start = startOf(r, next, H);
+  if (isDone(next.due)) { info.label = '✅ 이번 주기 완료'; return info; }
+  const dn = Math.round((next.due - today) / 864e5);
+  const warn = addBiz(next.due, -num(cfg('외부 기록 경고 시작(영업일 전)'), 5), H);
+  if (+next.due === +today) {
+    info.section = '오늘 마감'; info.level = ext ? 'strong' : 'normal'; info.reason = '오늘 마감';
+  } else if (+info.start === +today) {
+    info.section = '오늘 시작'; info.level = 'normal';
+    info.reason = r['종류'] === '②' ? '센터장에게 미리 알리기' : r['종류'] === '③' ? '일정 잡기 시작' : '준비 시작';
+  } else if (today > info.start) {
+    info.section = '진행 중'; info.level = 'info';
+    if (ext && today >= warn) {
+      info.level = 'strong';
+      info.reason = r['종류'] === '②' ? '센터장 이미지 없으면 현장 확인 일정 잡기' : '외부 기록 마감 임박 · 증빙 없음';
+    }
+  }
+  info.label = info.section ? info.section + ' · 마감 D-' + dn : '대기 · 마감 D-' + dn;
+  return info;
+}
+
+function startOf(r, x, H) {
+  let s;
+  if (r['종류'] === '③') s = addDays(x.due, -num(cfg('미리 알림 ③ 일정 잡기(일)'), 28));
+  else if (r['종류'] === '②') s = addBiz(x.due, -num(cfg('미리 알림 ② 센터장 필요(영업일)'), 10), H);
+  else s = addBiz(x.due, -num(cfg('미리 알림 ① SV 혼자(영업일)'), 5), H);
+  if (x.from && x.from < s) s = x.from;
+  return s;
+}
+
+function loadDone() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.REC);
+  const done = {};
+  if (!sh) return done;
+  readTable(sh).rows.forEach(function (r) {
+    if (DONE.indexOf(r['상태']) >= 0) done[r['키'] + '|' + dateKey(r['마감일'])] = r['상태'];
+  });
+  return done;
+}
+
+// ───────────────────────── 팀장 지시 (구글챗) ─────────────────────────
+function fetchChat() {
+  const leaders = splitList(cfg('팀장 사용자ID'));
+  if (!leaders.length) { log('채팅', '팀장 사용자ID가 비어 있어 건너뜀'); return '팀장 사용자ID를 먼저 설정'; }
+  const props = PropertiesService.getScriptProperties();
+  const last = props.getProperty('chatLastRead') || new Date(Date.now() - 3 * 864e5).toISOString();
+  const startedAt = new Date().toISOString();
+  const sh = ensureSheet(TAB.LEAD, LEAD_H);
+  const table = readTable(sh);
+  const byKey = {};
+  table.rows.forEach(function (r, i) { byKey[r['키']] = i; });
+  const ctx = {
+    leaders: leaders, me: cfg('내 사용자ID'), nick: splitList(cfg('내 호칭')),
+    gd: splitList(cfg('강동 키워드')), kw: splitList(cfg('지시 키워드'))
+  };
+  let added = 0, merged = 0;
+  listSpaces().filter(function (s) { return !s.lastActiveTime || s.lastActiveTime > last; }).forEach(function (s) {
+    let token;
+    do {
+      const res = Chat.Spaces.Messages.list(s.name, { filter: 'createTime > "' + last + '"', pageSize: 100, pageToken: token });
+      (res.messages || []).forEach(function (m) {
+        const text = m.text || '';
+        const sender = (m.sender && m.sender.name) || '';
+        const key = (m.thread && m.thread.name) || m.name;
+        if (byKey[key] !== undefined) {            // 같은 스레드의 후속 글 → 같은 줄에 붙임
+          const row = table.rows[byKey[key]];
+          if (String(row['후속']).indexOf(m.createTime) >= 0) return;
+          row['후속'] = (row['후속'] ? row['후속'] + '\n' : '') + '[' + kst(m.createTime) + (ctx.leaders.indexOf(sender) >= 0 ? ' 팀장' : '') + '] ' + text + ' {' + m.createTime + '}';
+          row['최근 시각'] = kst(m.createTime);
+          if (ctx.leaders.indexOf(sender) >= 0) {
+            const dl = parseDeadline(text, new Date(m.createTime));
+            if (dl.date) { row['마감'] = dl.label; row['마감 근거'] = dl.evidence; }
+          }
+          merged++;
+          return;
+        }
+        if (ctx.leaders.indexOf(sender) < 0) return;
+        const cls = classify(s, m, text, ctx);
+        const dl = parseDeadline(text, new Date(m.createTime));
+        const row = {
+          '키': key, '받은 시각': kst(m.createTime), '채팅방': spaceLabel(s), '분류': cls, '원문': text,
+          '마감': dl.label, '마감 근거': dl.evidence, '상태': cls === '참고' ? '' : '준비 전', '내 일?': '',
+          '후속': '', '보낸사람ID': sender, '최근 시각': kst(m.createTime), '메모': ''
+        };
+        byKey[key] = table.rows.length;
+        table.rows.push(row);
+        added++;
+      });
+      token = res.nextPageToken;
+    } while (token);
+  });
+  syncLeadStatus(table.rows);
+  writeTable(sh, LEAD_H, table.rows);
+  dropdown(sh, LEAD_H.indexOf('상태') + 1, STATUS);
+  dropdown(sh, LEAD_H.indexOf('내 일?') + 1, ['맞음', '아님']);
+  props.setProperty('chatLastRead', startedAt);
+  log('채팅 가져오기', '새 ' + added + '건 / 후속 ' + merged + '건');
+  return '새 ' + added + '건, 후속 ' + merged + '건';
+}
+
+function classify(s, m, text, ctx) {
+  const anns = m.annotations || [];
+  const mentionMe = anns.some(function (a) {
+    return a.type === 'USER_MENTION' && a.userMention && a.userMention.user && ctx.me && a.userMention.user.name === ctx.me;
+  }) || ctx.nick.some(function (n) { return n && text.indexOf(n) >= 0; });
+  const mentionAll = anns.some(function (a) { return a.type === 'USER_MENTION' && a.userMention && a.userMention.user && a.userMention.user.name === 'users/all'; }) || /@(all|모두|전체)/i.test(text);
+  if (s.spaceType === 'DIRECT_MESSAGE' || mentionMe) return '지시 후보';
+  if (ctx.gd.some(function (k) { return k && text.indexOf(k) >= 0; })) return '지시 후보';
+  if (mentionAll || ctx.kw.some(function (k) { return k && text.indexOf(k) >= 0; })) return '확인 필요';
+  return '참고';
+}
+
+/** 채팅 글에서 마감 찾기. 못 찾으면 '즉시' */
+function parseDeadline(text, base) {
+  const t = String(text || '');
+  const b = d0(base);
+  let m, d = null, ev = '';
+  const timeM = t.match(/(오전|오후)?\s*(\d{1,2})\s*시(\s*(\d{1,2})\s*분)?\s*(까지|전)?/);
+  if ((m = t.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/))) { d = fitYear(b, +m[1], +m[2]); ev = m[0]; }
+  else if ((m = t.match(/(^|[^\d.])(\d{1,2})\s*\/\s*(\d{1,2})(?![\d\/])/))) { d = fitYear(b, +m[2], +m[3]); ev = m[0].trim(); }
+  else if ((m = t.match(/모레/))) { d = addDays(b, 2); ev = m[0]; }
+  else if ((m = t.match(/내일/))) { d = addDays(b, 1); ev = m[0]; }
+  else if ((m = t.match(/다음\s*주\s*([월화수목금토일])?요?일?/))) {
+    const wd = m[1] ? WD.indexOf(m[1]) : 5;
+    d = addDays(nextWeekday(b, 1), wd === 0 ? 6 : wd - 1); ev = m[0].trim();
+  }
+  else if ((m = t.match(/(이번\s*주|금주)\s*([월화수목금토일])?요?일?/))) {
+    const wd = m[2] ? WD.indexOf(m[2]) : 5;
+    d = addDays(b, ((wd - b.getDay()) + 7) % 7); ev = m[0].trim();
+  }
+  else if ((m = t.match(/([월화수목금])요일\s*(까지|전|오전|오후)/))) { d = addDays(b, ((WD.indexOf(m[1]) - b.getDay()) + 7) % 7 || 7); ev = m[0]; }
+  else if ((m = t.match(/(\d{1,2})\s*일\s*(까지|전|내|오전|오후)/))) {
+    d = new Date(b.getFullYear(), b.getMonth(), +m[1]);
+    if (d < b) d = new Date(b.getFullYear(), b.getMonth() + 1, +m[1]);
+    ev = m[0];
+  }
+  else if ((m = t.match(/이번\s*달|월말|말일/))) { d = new Date(b.getFullYear(), b.getMonth() + 1, 0); ev = m[0]; }
+  else if ((m = t.match(/오늘|금일|당일|바로|즉시|급히|ASAP/i))) { d = b; ev = m[0]; }
+  else if (timeM && timeM[5]) { d = b; ev = timeM[0].trim(); }
+  if (!d) return { date: null, label: '즉시', evidence: '마감 표현 없음' };
+  let label = ymd(d) + '(' + WD[d.getDay()] + ')';
+  if (timeM && timeM[5]) {
+    let h = +timeM[2];
+    if (timeM[1] === '오후' && h < 12) h += 12;
+    if (h <= 24) label += ' ' + pad(h) + ':' + pad(timeM[4] ? +timeM[4] : 0);
+  }
+  return { date: d, label: label, evidence: ev };
+}
+
+function fitYear(b, mo, day) {
+  let d = new Date(b.getFullYear(), mo - 1, day);
+  if (d < addDays(b, -60)) d = new Date(b.getFullYear() + 1, mo - 1, day);
+  return d;
+}
+
+/** 기록 탭에 완료 기록이 있으면 팀장지시 상태를 맞춤 */
+function syncLeadStatus(rows) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.REC);
+  if (!sh) return;
+  const last = {};
+  readTable(sh).rows.forEach(function (r) { if (r['키']) last[r['키']] = r['상태']; });
+  rows.forEach(function (r) { if (last[r['키']] && DONE.indexOf(last[r['키']]) >= 0) r['상태'] = last[r['키']]; });
+}
+
+// ───────────────────────── 완료 기록 ─────────────────────────
+function startRecord() {
+  const ss = SpreadsheetApp.getActive();
+  const sh = ss.getActiveSheet();
+  const name = sh.getName();
+  if (name !== TAB.TASK && name !== TAB.LEAD) { toast('업무목록 또는 팀장지시 탭에서 기록할 줄을 먼저 눌러 주세요.'); return; }
+  const row = sh.getActiveRange().getRow();
+  if (row < 2) { toast('제목 줄 말고 업무 줄을 눌러 주세요.'); return; }
+  const H = name === TAB.TASK ? TASK_H : LEAD_H;
+  const v = sh.getRange(row, 1, 1, H.length).getValues()[0];
+  const get = function (h) { return v[H.indexOf(h)]; };
+  const key = get('키');
+  const title = name === TAB.TASK ? get('업무명(C)') : String(get('원문')).replace(/\s+/g, ' ').slice(0, 40);
+  const due = name === TAB.TASK ? get('다음 마감') : String(get('마감')).slice(0, 10);
+  const rec = ensureSheet(TAB.REC, REC_H);
+  const prev = readTable(rec).rows.filter(function (r) { return r['키'] === key; }).pop() || {};
+  const out = [stamp(new Date()), key, title, due, '확인 필요',
+    prev['① 어떻게 해결'] || '', prev['② 자료 어디 보관'] || '', prev['③ 앞으로'] || '', ''];
+  rec.appendRow(out);
+  dropdown(rec, REC_H.indexOf('상태') + 1, STATUS);
+  ss.setActiveSheet(rec);
+  rec.setActiveRange(rec.getRange(rec.getLastRow(), 6));
+  toast((prev['키'] ? '지난번 기록을 미리 채웠습니다. ' : '') + '세 칸을 채우고, 증빙이 확인되면 상태를 "증빙 확인 완료"로 바꿔 주세요. 이어지는 일이 없으면 ③에 "이어지는 일 없음".');
+}
+
+// ───────────────────────── 알림 ─────────────────────────
+function collectItems() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.TASK);
+  if (!sh) return [];
+  const H = holidays(), done = loadDone(), today = d0(new Date());
+  const items = [];
+  readTable(sh).rows.forEach(function (r) {
+    if (r['알림'] !== 'Y') return;
+    const info = taskInfo(r, today, H, done);
+    if (!info.section) return;
+    const tags = [];
+    if (info.due) tags.push('[마감 D-' + Math.round((info.due - today) / 864e5) + ']');
+    if (r['종류'] === '②') tags.push('[센터장]');
+    if (r['기록형'] === '외부') tags.push('[외부 기록]');
+    if (r['종류'] === '②' || r['종류'] === '③' || String(r['세부 단계(D)']).split('\n').filter(String).length >= 4) tags.push('[오래 걸림]');
+    items.push({ name: r['업무명(C)'] || r['기한(B)'] || r['키'], due: info.due, raw: info.raw, section: info.section, level: info.level, reason: info.reason, tags: tags.join(' ') });
+  });
+  return items;
+}
+
+function leadItems() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.LEAD);
+  if (!sh) return [];
+  const today = ymd(new Date());
+  return readTable(sh).rows.filter(function (r) {
+    return r['분류'] !== '참고' && r['내 일?'] !== '아님' && DONE.indexOf(r['상태']) < 0;
+  }).map(function (r) {
+    const due = String(r['마감']).slice(0, 10);
+    const over = r['마감'] === '즉시' ? String(r['받은 시각']).slice(0, 10) < today : (due && due < today);
+    return { when: r['받은 시각'], room: r['채팅방'], cls: r['분류'], due: r['마감'], todayDue: due === today, over: over, receivedToday: String(r['받은 시각']).slice(0, 10) === today };
+  });
+}
+
+function lineOf(x) {
+  const shift = x.raw && x.due && ymd(x.raw) !== ymd(x.due) ? ' (원래 ' + ymd(x.raw) + ', 휴일이라 앞당김)' : '';
+  return '· ' + x.name + ' ' + x.tags + '\n   → ' + (x.reason || '') + (x.due ? ' / 마감 ' + ymd(x.due) + '(' + WD[x.due.getDay()] + ')' + shift : '');
+}
+
+function leadLine(l) {
+  return '· ' + l.when + ' · ' + l.room + ' · ' + l.cls + ' · 마감 ' + l.due + (l.over ? ' ⚠ 지남' : '');
+}
+
+function morningDigest() {
+  const p = PropertiesService.getScriptProperties();
+  if (Date.now() - Number(p.getProperty('lastTaskFetch') || 0) > 30 * 60 * 1000) safe('업무', fetchTasks);
+  safe('채팅', fetchChat);
+  const items = collectItems();
+  const leads = leadItems();
+  const order = ['오늘 마감', '오늘 시작', '진행 중', '놓침'];
+  const title = { '오늘 마감': '■ 오늘 마감', '오늘 시작': '■ 오늘 시작 (움직이기 시작하는 날)', '진행 중': '■ 진행 중', '놓침': '■ 놓친 것 (마감 지남)' };
+  const parts = [];
+  if (leads.length) parts.push('■ 팀장 지시 (처리 안 함 ' + leads.length + '건)\n' + leads.sort(function (a, b) { return (b.over - a.over) || (b.todayDue - a.todayDue); }).map(leadLine).join('\n'));
+  order.forEach(function (s) {
+    const xs = items.filter(function (x) { return x.section === s; });
+    if (xs.length) parts.push(title[s] + '\n' + xs.map(lineOf).join('\n'));
+  });
+  const today = new Date();
+  send('아침 요약', '[알리미] ' + ymd(today) + '(' + WD[today.getDay()] + ') 아침 요약 · 할 일 ' + (items.length + leads.length) + '건',
+    parts.length ? parts.join('\n\n') : '오늘 알릴 월간 이상 업무와 팀장 지시가 없습니다.');
+}
+
+function strongCheck() {
+  const now = new Date();
+  const hm = now.getHours() * 60 + now.getMinutes();
+  if (hm >= 7 * 60 + 30 && hm < 8 * 60 + 40) return;           // 출근 운전 시간
+  safe('채팅', fetchChat);
+  const items = collectItems().filter(function (x) { return x.level === 'strong'; });
+  const leads = leadItems().filter(function (l) { return l.over; });
+  if (!items.length && !leads.length) return;
+  const p = PropertiesService.getScriptProperties();
+  const gap = Math.max(1, num(cfg('강한 알람 간격(시간)'), 1)) * 3600 * 1000 - 5 * 60 * 1000;
+  if (now - Number(p.getProperty('lastStrong') || 0) < gap) return;
+  const body = [];
+  if (items.length) body.push('■ 업무\n' + items.map(lineOf).join('\n'));
+  if (leads.length) body.push('■ 팀장 지시 (마감 지남)\n' + leads.map(leadLine).join('\n'));
+  body.push('증빙을 확인하고 기록 탭 상태를 "증빙 확인 완료"로 바꾸면 이 알람이 멈춥니다.');
+  send('강한 알람', '[알리미·강] 지금 처리 ' + (items.length + leads.length) + '건', body.join('\n\n'));
+  p.setProperty('lastStrong', String(now.getTime()));
+}
+
+function eveningCheck() {
+  safe('채팅', fetchChat);
+  const today = new Date();
+  const items = collectItems();
+  const leads = leadItems();
+  const parts = [];
+  const dueToday = items.filter(function (x) { return x.section === '오늘 마감'; });
+  if (dueToday.length) parts.push('■ 오늘 마감인데 기록 없음\n' + dueToday.map(lineOf).join('\n'));
+  const recv = leads.filter(function (l) { return l.receivedToday; });
+  parts.push('■ 오늘 받은 팀장 지시 중 처리 안 함: ' + recv.length + '건' + (recv.length ? '\n' + recv.map(leadLine).join('\n') : ''));
+  if (today.getDay() === 5) {
+    const missed = items.filter(function (x) { return x.section === '놓침'; });
+    if (missed.length) parts.push('■ 금요일 정리: 마감 지난 것\n' + missed.map(lineOf).join('\n'));
+  }
+  send('17시 알림', '[알리미] 퇴근 1시간 전 확인', parts.join('\n\n'));
+}
+
+function send(kind, subject, body) {
+  const to = cfg('알림 받을 메일') || myEmail();
+  const url = SpreadsheetApp.getActive().getUrl();
+  const full = body + '\n\n— 중계 시트에서 보기: ' + url + '\n(' + VERSION + ')';
+  if (cfg('시험 모드') !== '꺼짐') {
+    ensureSheet(TAB.TEST, TEST_H).appendRow([stamp(new Date()), kind, to, subject, full]);
+    log('시험 모드', kind + ' → 시험결과 탭');
+    return;
+  }
+  MailApp.sendEmail(to, subject, full);
+  log('메일 발송', kind);
+}
+
+// ───────────────────────── 예약 실행 ─────────────────────────
+function installTriggers() {
+  removeTriggers(true);
+  const t = function (fn) { return ScriptApp.newTrigger(fn).timeBased(); };
+  t('fetchTasks').atHour(8).nearMinute(20).everyDays(1).create();
+  t('fetchTasks').atHour(12).nearMinute(30).everyDays(1).create();
+  t('fetchTasks').atHour(16).nearMinute(30).everyDays(1).create();
+  t('morningDigest').atHour(8).nearMinute(40).everyDays(1).create();
+  t('eveningCheck').atHour(17).nearMinute(0).everyDays(1).create();
+  t('strongCheck').everyHours(1).create();
+  t('fetchChat').everyMinutes(30).create();
+  log('예약 실행', '켬');
+  toast('예약 실행을 켰습니다. 구글 예약은 정한 시각 앞뒤 15분 안에 돌아갑니다.');
+}
+
+function removeTriggers(quiet) {
+  ScriptApp.getProjectTriggers().forEach(function (tr) { ScriptApp.deleteTrigger(tr); });
+  if (quiet !== true) { log('예약 실행', '끔'); toast('예약 실행을 껐습니다.'); }
+}
+
+// ───────────────────────── 휴일 ─────────────────────────
+let HOL_CACHE = null;
+function holidays() {
+  if (HOL_CACHE) return HOL_CACHE;
+  const H = {};
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(TAB.HOL);
+  const year = new Date().getFullYear();
+  const stale = !sh || sh.getLastRow() < 2 || String(sh.getRange('D1').getValue()) !== String(year);
+  if (stale) {
+    try {
+      const res = Calendar.Events.list(HOLIDAY_CAL, {
+        timeMin: new Date(year, 0, 1).toISOString(), timeMax: new Date(year + 2, 0, 1).toISOString(),
+        singleEvents: true, maxResults: 250
+      });
+      const rows = (res.items || []).filter(function (e) {
+        return e.start && e.start.date && (!e.description || /공휴일|Public holiday/i.test(e.description));
+      }).map(function (e) { return [e.start.date, e.summary || '']; });
+      sh = resetSheet(TAB.HOL);
+      sh.getRange(1, 1, 1, 4).setValues([['날짜', '이름', '불러온 해', year]]);
+      if (rows.length) sh.getRange(2, 1, rows.length, 2).setNumberFormat('@').setValues(rows);
+      log('휴일', rows.length + '일 불러옴');
+    } catch (e) { log('휴일 불러오기 실패', e.message + ' → 주말만 휴일로 계산'); }
+  }
+  if (sh && sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues().forEach(function (r) { if (r[0]) H[dateKey(r[0])] = 1; });
+  splitList(cfg('추가 휴일')).forEach(function (d) { H[dateKey(d)] = 1; });
+  HOL_CACHE = H;
+  return H;
+}
+
+// ───────────────────────── 날짜 도구 ─────────────────────────
+function d0(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function addDays(d, n) { const x = d0(d); x.setDate(x.getDate() + n); return x; }
+function isBiz(d, H) { const w = d.getDay(); return w !== 0 && w !== 6 && !H[ymd(d)]; }
+function prevBiz(d, H) { let x = d0(d); while (!isBiz(x, H)) x = addDays(x, -1); return x; }
+function addBiz(d, n, H) {
+  let x = d0(d); const s = n < 0 ? -1 : 1; let k = Math.abs(n);
+  while (k > 0) { x = addDays(x, s); if (isBiz(x, H)) k--; }
+  return x;
+}
+/** d 다음(같은 날 제외) 요일 wd */
+function nextWeekday(d, wd) { let x = addDays(d, 1); while (x.getDay() !== wd) x = addDays(x, 1); return x; }
+function dateKey(v) {
+  if (v instanceof Date) return ymd(v);
+  const m = String(v || '').match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/);
+  return m ? m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]) : String(v || '');
+}
+function stamp(d) { return ymd(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function kst(iso) { return iso ? stamp(new Date(iso)) : ''; }
+
+// ───────────────────────── 시트 도구 ─────────────────────────
+function cfg(label) {
+  if (!cfg.map) {
+    cfg.map = {};
+    const sh = SpreadsheetApp.getActive().getSheetByName(TAB.SET);
+    if (sh && sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues().forEach(function (r) { cfg.map[r[0]] = String(r[1]).trim(); });
+  }
+  return cfg.map[label] || '';
+}
+function num(v, def) { const n = Number(v); return isFinite(n) && v !== '' ? n : def; }
+function splitList(s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(String); }
+function cell(v) { return String(v == null ? '' : v).trim(); }
+function quoteTab(t) { return "'" + t.replace(/'/g, "''") + "'"; }
+
+function sourceId() {
+  const m = cfg('원본 시트 주소').match(/\/d\/([a-zA-Z0-9-_]+)/);
+  if (!m) throw new Error('설정 탭 "원본 시트 주소"에 업무관리 시트 주소를 넣어 주세요.');
+  return m[1];
+}
+function listTabs(id) {
+  return Sheets.Spreadsheets.get(id, { fields: 'sheets.properties.title' }).sheets.map(function (s) { return s.properties.title; });
+}
+function listSpaces() {
+  let out = [], token;
+  do {
+    const r = Chat.Spaces.list({ pageSize: 100, pageToken: token });
+    out = out.concat(r.spaces || []);
+    token = r.nextPageToken;
+  } while (token && out.length < 500);
+  return out;
+}
+function spaceLabel(s) { return s.displayName || (s.spaceType === 'DIRECT_MESSAGE' ? '1:1 대화' : '그룹 대화'); }
+
+function ensureSheet(name, header) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    if (header) { sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight('bold').setBackground('#eef2f7'); sh.setFrozenRows(1); }
+  }
+  return sh;
+}
+function resetSheet(name) {
+  const ss = SpreadsheetApp.getActive();
+  const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  sh.clear();
+  return sh;
+}
+function readTable(sh) {
+  const n = sh.getLastRow(), c = sh.getLastColumn();
+  if (n < 1 || c < 1) return { header: [], rows: [] };
+  const v = sh.getRange(1, 1, n, c).getValues();
+  const h = v[0].map(String);
+  return {
+    header: h,
+    rows: v.slice(1).filter(function (r) { return r.some(function (x) { return x !== ''; }); }).map(function (r) {
+      const o = {}; h.forEach(function (k, i) { o[k] = r[i] instanceof Date ? stamp(r[i]) : r[i]; }); return o;
+    })
+  };
+}
+function writeTable(sh, header, rows) {
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, header.length).clearContent();
+  if (!rows.length) return;
+  sh.getRange(2, 1, rows.length, header.length).setValues(rows.map(function (r) { return header.map(function (h) { return r[h] === undefined ? '' : r[h]; }); }));
+}
+function dropdown(sh, col, list) {
+  const rule = SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(true).build();
+  sh.getRange(2, col, 999, 1).setDataValidation(rule);
+}
+function log(what, msg) {
+  const sh = ensureSheet(TAB.LOG, ['시각', '작업', '내용']);
+  sh.appendRow([stamp(new Date()), what, msg]);
+  if (sh.getLastRow() > 600) sh.deleteRows(2, 100);
+}
+function safe(name, fn) { try { fn(); } catch (e) { log(name + ' 실패', e.message); } }
+function toast(msg) { try { SpreadsheetApp.getActive().toast(msg, '알리미', 8); } catch (e) { /* 예약 실행 중에는 표시 안 함 */ } }
+function myEmail() { try { return Session.getEffectiveUser().getEmail(); } catch (e) { return ''; } }
