@@ -7,10 +7,10 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '1단계 v1.0';
+const VERSION = '1단계 v1.1';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
-  TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그'
+  TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그', LINK: '같은일'
 };
 const STATUS = ['준비 전', '자료 대기', '확인 필요', '증빙 확인 완료', '해당 없음'];
 const DONE = ['증빙 확인 완료', '해당 없음'];
@@ -47,6 +47,8 @@ const USER_COLS = ['마감규칙', '규칙 출처', '종류', '기록형', '알�
 // ───────────────────────── 메뉴 ─────────────────────────
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('알리미')
+    .addItem('현황판 열기', 'openBoard')
+    .addSeparator()
     .addItem('① 처음 설정 (탭 만들기)', 'setup')
     .addItem('② 원본 구조 확인', 'probeStructure')
     .addItem('③ 채팅 보낸사람 확인', 'listRecentSenders')
@@ -601,69 +603,182 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+/** 시트 메뉴: 현황판 열기 (웹 앱 주소로 바로 가는 창) */
+function openBoard() {
+  const url = ScriptApp.getService().getUrl();
+  const ui = SpreadsheetApp.getUi();
+  if (!url) { ui.alert('현황판이 아직 배포되지 않았습니다. Apps Script에서 배포 → 새 배포 → 웹 앱으로 먼저 배포해 주세요.'); return; }
+  const html = HtmlService.createHtmlOutput(
+    '<div style="font:15px sans-serif;padding:8px">' +
+    '<a href="' + url + '" target="_blank" onclick="setTimeout(function(){google.script.host.close()},300)" ' +
+    'style="display:inline-block;background:#1d2330;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">현황판 새 탭으로 열기</a>' +
+    '<p style="color:#6b7485;font-size:13px">열린 화면을 즐겨찾기 해 두면 다음부터 바로 열 수 있습니다.</p></div>'
+  ).setWidth(360).setHeight(140);
+  ui.showModalDialog(html, '알리미 현황판');
+}
+
 /** 보드에 보여 줄 데이터. refresh=true면 원본·채팅을 먼저 새로 읽음 */
 function getBoardData(refresh) {
   if (refresh) { safe('업무', fetchTasks); safe('채팅', fetchChat); }
   const ss = SpreadsheetApp.getActive();
   const H = holidays(), done = loadDone(), today = d0(new Date());
-  const tasks = [];
+  const todayS = ymd(today);
+  const weekEnd = addDays(today, (7 - today.getDay()) % 7);               // 이번 주 일요일
+  const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);  // 이번 달 말일
+  const fmt = function (d) { return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')'; };
+
+  // 업무관리
+  const tasks = [], doneTasks = [];
   let noDate = 0;
   const tsh = ss.getSheetByName(TAB.TASK);
   (tsh ? readTable(tsh).rows : []).forEach(function (r) {
     if (r['알림'] !== 'Y') return;
     const info = taskInfo(r, today, H, done);
     if (!info.due) { noDate++; return; }
-    let lane;
-    if (info.label.indexOf('완료') >= 0) lane = 'done';
-    else if (info.level === 'strong' || info.section === '오늘 마감' || info.section === '놓침') lane = 'now';
-    else if (info.section === '오늘 시작' || info.section === '진행 중') lane = 'prep';
-    else if (info.start && info.start - today <= 14 * 864e5) lane = 'soon';
+    const dn = Math.round((info.due - today) / 864e5);
+    const base = {
+      kind: 'task', key: r['키'], name: taskName(r), tab: r['탭'], rule: r['마감규칙'],
+      due: fmt(info.due), dueYmd: ymd(info.due), dn: dn,
+      shifted: info.raw && ymd(info.raw) !== ymd(info.due) ? fmt(info.raw) : '',
+      start: info.start ? fmt(info.start) : '', reason: info.reason || '',
+      strong: info.level === 'strong', boss: r['종류'] === '②', ext: r['기록형'] === '외부',
+      steps: String(r['세부 단계(D)'] || '').split('\n').filter(String).slice(0, 6)
+    };
+    if (info.label.indexOf('완료') >= 0) { if (info.due <= monthEnd) doneTasks.push(base); return; }
+    let g;
+    if (dn < 0) g = 'over';
+    else if (dn === 0) g = 'today';
+    else if (info.due <= weekEnd) g = 'week';
+    else if (info.due <= monthEnd) g = 'month';
+    else if (info.start && info.start <= today) g = 'ahead';               // 다음 달 이후 마감이지만 준비 시작됨
     else return;
-    if (lane === 'done' && info.due - today > 45 * 864e5) return;
-    tasks.push({
-      lane: lane, name: taskName(r), tab: r['탭'], key: r['키'],
-      due: ymd(info.due) + '(' + WD[info.due.getDay()] + ')',
-      shifted: info.raw && ymd(info.raw) !== ymd(info.due) ? ymd(info.raw) : '',
-      start: info.start ? ymd(info.start) + '(' + WD[info.start.getDay()] + ')' : '',
-      dn: Math.round((info.due - today) / 864e5),
-      reason: info.reason || (lane === 'soon' ? '시작일에 알려 드림' : ''),
-      strong: info.level === 'strong', tags: tagsOf(r, info, today), rule: r['마감규칙']
-    });
+    base.g = g;
+    tasks.push(base);
   });
-  tasks.sort(function (a, b) { return a.dn - b.dn; });
 
+  // 팀장지시
   const leads = [];
   const lsh = ss.getSheetByName(TAB.LEAD);
-  const todayS = ymd(today);
   (lsh ? readTable(lsh).rows : []).forEach(function (r) {
     if (r['분류'] === '참고' || r['내 일?'] === '아님' || DONE.indexOf(r['상태']) >= 0) return;
-    const due = String(r['마감']).slice(0, 10);
-    const over = r['마감'] !== '즉시' && due && due < todayS;
-    const age = Math.round((today - d0(new Date(String(r['받은 시각']).slice(0, 10) + 'T00:00:00'))) / 864e5);
-    if (r['분류'] === '확인 필요' && r['마감'] === '즉시' && age > 7) return;   // 오래된 안내는 보드에서 숨김
+    const got = d0(new Date(String(r['받은 시각']).slice(0, 10) + 'T00:00:00'));
+    const age = Math.round((today - got) / 864e5);
+    if (r['분류'] === '확인 필요' && r['마감'] === '즉시' && age > 7) return;   // 오래된 안내는 숨김
+    const dueS = r['마감'] === '즉시' ? '' : dateKey(String(r['마감']).slice(0, 10));
+    let g, due = '기한 없음', dn = null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dueS)) {
+      const d = d0(new Date(dueS + 'T00:00:00'));
+      dn = Math.round((d - today) / 864e5); due = fmt(d);
+      g = dn < 0 ? 'over' : dn === 0 ? 'today' : d <= weekEnd ? 'week' : d <= monthEnd ? 'month' : 'ahead';
+    } else g = 'none';
     leads.push({
-      key: r['키'], when: String(r['받은 시각']), room: r['채팅방'], cls: r['분류'], due: String(r['마감']),
-      text: String(r['원문']).replace(/\s+/g, ' ').slice(0, 140), status: r['상태'] || '준비 전',
-      over: !!over, today: due === todayS, age: age, follow: String(r['후속']).split('\n').filter(String).length
+      kind: 'lead', key: r['키'], g: g, due: due, dueYmd: dueS, dn: dn, age: age,
+      notice: r['분류'] === '확인 필요', got: String(r['받은 시각']), room: r['채팅방'],
+      text: String(r['원문']).replace(/\s+/g, ' ').slice(0, 300), status: r['상태'] || '준비 전',
+      follow: String(r['후속']).split('\n').filter(String).length
     });
   });
-  leads.sort(function (a, b) { return (b.over - a.over) || (b.today - a.today) || (a.when < b.when ? 1 : -1); });
+
+  // 같은 일 (확정 + 추측)
+  const links = loadLinks();
+  const tByKey = {}, lByKey = {};
+  tasks.forEach(function (t) { tByKey[t.key] = t; });
+  leads.forEach(function (l) { lByKey[l.key] = l; });
+  links.yes.forEach(function (p) {
+    if (tByKey[p.t]) tByKey[p.t].link = p.l;
+    if (lByKey[p.l]) lByKey[p.l].link = p.t;
+  });
+  const pairs = guessLinks(tasks, leads.filter(function (l) { return !l.notice; }), links);
+  pairs.forEach(function (p) {
+    if (!tByKey[p.t].guess) tByKey[p.t].guess = p.l;
+    if (!lByKey[p.l].guess) lByKey[p.l].guess = p.t;
+  });
+  const linked = links.yes.map(function (p) {
+    return { t: p.t, l: p.l, tName: p.tName, lText: p.lText, open: !!(tByKey[p.t] || lByKey[p.l]) };
+  }).filter(function (p) { return p.open; });
 
   return {
-    now: stamp(new Date()), today: todayS + '(' + WD[today.getDay()] + ')', version: VERSION,
+    now: stamp(new Date()), today: fmt(today), version: VERSION,
     test: cfg('시험 모드') !== '꺼짐', url: ss.getUrl(), noDate: noDate,
-    tasks: tasks, leads: leads
+    tasks: tasks, doneTasks: doneTasks, leads: leads, pairs: pairs, linked: linked
   };
 }
 
-/** 보드 버튼: 팀장 지시를 '처리함' 또는 '내 일 아님'으로 표시 */
-function markLead(key, action, memo) {
+// ── 같은 일 찾기 ──
+const LINK_H = ['업무 키', '지시 키', '판정', '시각', '업무명', '지시 원문'];
+const STOP = ['확인', '작성', '제출', '준비', '관리', '업무', '점검', '기록', '서류', '안내', '자료', '진행', '등록', '처리',
+  '보고', '정리', '변경', '공유', '요청', '센터', '이번', '다음', '오늘', '내일', '부탁', '해주세요', '주세요', '까지', '관련', '여부',
+  '내용', '사항', '필요', '완료', '대상', '전체', '해당', '매월', '매주', '분기', '반기', '연도'];
+const JOSA = /(을|를|이|가|은|는|에서|에게|에|의|도|로|으로|와|과|까지|부터|만|요|입니다|해서|하고)$/;
+
+function wordsOf(s) {
+  return String(s || '').replace(/[^0-9A-Za-z가-힣]+/g, ' ').split(' ')
+    .map(function (w) { return w.replace(JOSA, ''); })
+    .filter(function (w) { return w.length >= 2 && STOP.indexOf(w) < 0 && !/^\d+$/.test(w); });
+}
+
+/** 업무명과 지시 원문에 같은 핵심 단어가 있으면 '같은 일?' 후보로 */
+function guessLinks(tasks, leads, links) {
+  const out = [];
+  leads.forEach(function (l) {
+    if (l.link) return;
+    const lw = wordsOf(l.text);
+    let best = null;
+    tasks.forEach(function (t) {
+      if (t.link || links.no[t.key + '|' + l.key]) return;
+      const tw = wordsOf(t.name);
+      const words = tw.filter(function (w) { return l.text.indexOf(w) >= 0; })
+        .concat(lw.filter(function (x) { return t.name.indexOf(x) >= 0; }))
+        .filter(function (w, i, a) { return a.indexOf(w) === i; });
+      if (!words.length) return;
+      if (!best || words.length > best.words.length) best = { t: t.key, l: l.key, words: words };
+    });
+    if (best) {
+      best.weak = best.words.length < 2;
+      const t = tasks.filter(function (x) { return x.key === best.t; })[0];
+      best.tName = t.name; best.tDue = t.due; best.lText = l.text; best.lDue = l.due;
+      out.push(best);
+    }
+  });
+  return out.sort(function (a, b) { return b.words.length - a.words.length; }).slice(0, 20);
+}
+
+function loadLinks() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.LINK);
+  const res = { yes: [], no: {} };
+  if (!sh) return res;
+  const last = {};
+  readTable(sh).rows.forEach(function (r) { last[r['업무 키'] + '|' + r['지시 키']] = r; });   // 마지막 판정이 우선
+  Object.keys(last).forEach(function (k) {
+    const r = last[k];
+    if (r['판정'] === '맞음') res.yes.push({ t: r['업무 키'], l: r['지시 키'], tName: r['업무명'], lText: r['지시 원문'] });
+    else res.no[k] = true;
+  });
+  return res;
+}
+
+/** 보드 버튼: 같은 일 판정 (맞음 / 아님 / 끊음) */
+function judgeLink(taskKey, leadKey, verdict, tName, lText) {
+  if (['맞음', '아님', '끊음'].indexOf(verdict) < 0) throw new Error('알 수 없는 판정');
+  ensureSheet(TAB.LINK, LINK_H).appendRow([taskKey, leadKey, verdict, stamp(new Date()),
+    String(tName || '').slice(0, 60), String(lText || '').slice(0, 60)]);
+  log('보드', '같은 일 ' + verdict);
+  return true;
+}
+
+function linkedOf(key, side) {
+  return loadLinks().yes.filter(function (p) { return side === 'task' ? p.t === key : p.l === key; })
+    .map(function (p) { return side === 'task' ? p.l : p.t; });
+}
+
+/** 보드 버튼: 팀장 지시를 '처리함' 또는 '내 일 아님'으로 표시. 같은 일로 연결된 업무도 같이 완료 */
+function markLead(key, action, memo, noChain) {
   const sh = SpreadsheetApp.getActive().getSheetByName(TAB.LEAD);
   if (!sh || sh.getLastRow() < 2) throw new Error('팀장지시 탭이 비어 있습니다.');
   const H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
   const vals = sh.getRange(2, 1, sh.getLastRow() - 1, H.length).getValues();
   const i = vals.map(function (r) { return r[H.indexOf('키')]; }).indexOf(key);
-  if (i < 0) throw new Error('해당 줄을 찾지 못했습니다. 시트에서 지금 가져오기 후 다시 해 주세요.');
+  if (i < 0) throw new Error('해당 줄을 찾지 못했습니다. 지금 가져오기 후 다시 해 주세요.');
   const row = i + 2, now = stamp(new Date());
   if (action === 'notmine') {
     sh.getRange(row, H.indexOf('내 일?') + 1).setValue('아님');
@@ -672,8 +787,24 @@ function markLead(key, action, memo) {
     if (memo) sh.getRange(row, H.indexOf('메모') + 1).setValue(memo);
     ensureSheet(TAB.REC, REC_H).appendRow([now, key, String(vals[i][H.indexOf('원문')]).replace(/\s+/g, ' ').slice(0, 40),
       String(vals[i][H.indexOf('마감')]).slice(0, 10), '증빙 확인 완료', memo || '', '', '', '보드에서 SV 직접 확인 ' + now]);
+    if (!noChain) linkedOf(key, 'lead').forEach(function (t) { safe('연결 업무 완료', function () { markTask(t, memo ? memo + ' (연결된 지시와 같이 완료)' : '연결된 지시와 같이 완료', true); }); });
   }
   log('보드', (action === 'notmine' ? '내 일 아님' : '처리함') + ' · ' + String(vals[i][H.indexOf('받은 시각')]));
+  return true;
+}
+
+/** 보드 버튼: 업무를 이번 주기 완료로 기록. 같은 일로 연결된 지시도 같이 처리함 */
+function markTask(key, memo, noChain) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.TASK);
+  if (!sh) throw new Error('업무목록 탭이 없습니다.');
+  const r = readTable(sh).rows.filter(function (x) { return x['키'] === key; })[0];
+  if (!r) throw new Error('해당 업무를 찾지 못했습니다. 지금 가져오기 후 다시 해 주세요.');
+  const info = taskInfo(r, d0(new Date()), holidays(), loadDone());
+  if (!info.due) throw new Error('이 업무는 마감일이 없어 완료로 기록할 수 없습니다.');
+  const now = stamp(new Date());
+  ensureSheet(TAB.REC, REC_H).appendRow([now, key, taskName(r), ymd(info.due), '증빙 확인 완료', memo || '', '', '', '보드에서 SV 직접 확인 ' + now]);
+  if (!noChain) linkedOf(key, 'task').forEach(function (l) { safe('연결 지시 처리', function () { markLead(l, 'done', memo ? memo + ' (연결된 업무와 같이 완료)' : '연결된 업무와 같이 완료', true); }); });
+  log('보드', '업무 완료 · ' + taskName(r));
   return true;
 }
 
