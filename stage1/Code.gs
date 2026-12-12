@@ -34,7 +34,8 @@ const SETTINGS = [
   ['미리 알림 ③ 일정 잡기(일)', '28', ''],
   ['외부 기록 경고 시작(영업일 전)', '5', '외부 기록형은 이때부터 강한 알람'],
   ['추가 휴일', '', '회사 휴무일 등. 2026-12-31 형식, 쉼표로 구분'],
-  ['알림 시작일', '', '이 날짜 전에 마감된 지난 주기는 "놓침"으로 치지 않음 (처음 설정한 날)']
+  ['알림 시작일', '', '이 날짜 전에 마감된 지난 주기는 "놓침"으로 치지 않음 (처음 설정한 날)'],
+  ['코드 버전', '', '시작 코드가 읽을 코드 버전(깃허브 커밋 번호). Claude가 고친 뒤 이 칸을 바꿈']
 ];
 
 const TASK_H = ['키', '탭', '시작행', '기한(B)', '업무명(C)', '세부 단계(D)', '확인(E)', '주기',
@@ -73,7 +74,7 @@ function setup() {
   if (set.getLastRow() < 2) {
     set.getRange(2, 1, SETTINGS.length, 3).setValues(SETTINGS);
     set.getRange('B5').setValue(myEmail());
-    set.getRange(SETTINGS.length + 1, 2).setNumberFormat('@').setValue(ymd(new Date()));
+    set.getRange(SETTINGS.map(function (r) { return r[0]; }).indexOf('알림 시작일') + 2, 2).setNumberFormat('@').setValue(ymd(new Date()));
     set.setColumnWidth(1, 220).setColumnWidth(2, 380).setColumnWidth(3, 420);
   }
   ensureSheet(TAB.TASK, TASK_H);
@@ -157,7 +158,7 @@ function ensureSettings() {
   const sh = SpreadsheetApp.getActive().getSheetByName(TAB.SET);
   if (!sh) return;
   const have = sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return r[0]; }) : [];
-  SETTINGS.forEach(function (row) { if (have.indexOf(row[0]) < 0 && row[0] !== '알림 시작일') sh.appendRow(row); });
+  SETTINGS.forEach(function (row) { if (have.indexOf(row[0]) < 0 && row[0] !== '알림 시작일' && row[0] !== '코드 버전') sh.appendRow(row); });
   cfg.map = null;
 }
 
@@ -598,7 +599,9 @@ function tagsOf(r, info, today) {
 
 // ───────────────────────── 현황 보드 (웹 화면) ─────────────────────────
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Board')
+  // 시작 코드(loader)로 실행 중이면 깃허브에서 받은 화면, 아니면 이 프로젝트의 Board 파일
+  const html = typeof boardHtml_ === 'function' ? HtmlService.createHtmlOutput(boardHtml_()) : HtmlService.createHtmlOutputFromFile('Board');
+  return html
     .setTitle('알리미 현황')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
