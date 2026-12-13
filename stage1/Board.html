@@ -73,6 +73,10 @@
   .empty{padding:16px;color:var(--sub);text-align:center}
   details summary{cursor:pointer;color:var(--sub);font-size:13px;font-weight:700;margin:18px 0 6px}
   .hide{display:none}
+  .row.done .what{color:var(--sub);font-weight:500}
+  .row.done .due{background:var(--gray-bg);color:var(--sub)}
+  .prob{flex:0 0 auto;font-size:12px;color:var(--red);background:var(--red-bg);padding:2px 8px;border-radius:10px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .every{flex:0 0 auto;font-size:12px;padding:1px 7px;border-radius:5px;font-weight:600;background:var(--amber-bg);color:var(--amber)}
   footer{color:var(--sub);font-size:12px;margin:20px 2px}
   @media (max-width:640px){
     .wrap{padding:12px}
@@ -129,15 +133,17 @@ function render(){
   document.getElementById('testBadge').innerHTML = d.test ? '<span class="badge">시험 모드</span>' : '';
   document.getElementById('sheetLink').href = d.url;
   const all = T().concat(L());
+  const R = d.routines || [];
+  const rLeft = R.filter(x => !x.done && !x.off).length;
   const cnt = g => all.filter(x => x.g === g).length;
   const part = (n, label, cls) => n ? '<b class="' + cls + '">' + label + ' ' + n + '</b>' : '<span class="z">' + label + ' 0</span>';
   document.getElementById('brief').innerHTML = [
     part(cnt('over'), '마감 지남', 'r'), part(cnt('today'), '오늘', 'r'), part(cnt('week'), '이번 주', 'a'),
-    part(L().length, '처리 전 지시', 'v')
+    part(L().length, '처리 전 지시', 'v'), part(rLeft, '매일·매주 점검 남음', 'a')
   ].join(' · ');
   const tabs = [
     ['urgent', '급한 순서', all.length], ['task', '업무관리', T().length],
-    ['lead', '팀장지시', L().length + N().length], ['match', '같은 일 확인 (시험)', d.pairs.length, 'trial']
+    ['lead', '팀장지시', L().length + N().length], ['routine', '매일·매주', rLeft], ['match', '같은 일 확인 (시험)', d.pairs.length, 'trial']
   ];
   document.getElementById('tabs').innerHTML = tabs.map(t =>
     '<div class="tab' + (t[0] === TAB ? ' on' : '') + (t[3] ? ' ' + t[3] : '') + '" onclick="show(\'' + t[0] + '\')">' + t[1] + '<span class="c">' + t[2] + '</span></div>').join('');
@@ -153,6 +159,15 @@ function render(){
     h = grouped(L(), false, '처리할 팀장 지시가 없습니다.') +
       (N().length ? '<div class="grp">공지 · 확인만 <small>(최근 7일)</small></div><div class="list">' + N().map(x => row(x, false)).join('') + '</div>' : '') +
       '<div class="note">팀장님 지시 중 아직 처리하지 않은 것만 보여줍니다.</div>';
+  } else if (TAB === 'routine') {
+    const miss = R.filter(x => x.missedPrev);
+    const day = R.filter(x => x.every === '매일' && !x.off), week = R.filter(x => x.every === '매주');
+    const sort = xs => xs.slice().sort((a, b) => (a.done - b.done) || (b.over - a.over));
+    h = (miss.length ? '<div class="grp red">어제 미확인</div><div class="list">' + miss.map(x =>
+          '<div class="row"><div class="line" style="cursor:default"><span class="due over">' + esc(x.missedPrev) + '</span><span class="what">' + esc(x.name) + '</span></div></div>').join('') + '</div>' : '') +
+      '<div class="grp">오늘 (매일)</div>' + (day.length ? '<div class="list">' + sort(day).map(routineRow).join('') + '</div>' : '<div class="list"><div class="empty">오늘은 쉬는 날입니다.</div></div>') +
+      (week.length ? '<div class="grp">이번 주 (매주)</div><div class="list">' + sort(week).map(routineRow).join('') + '</div>' : '') +
+      '<div class="note">매일·매주 하는 점검입니다. 문제없으면 <b>이상 없음</b> 한 번, 문제가 있으면 <b>문제 있음</b>에 한 줄 남기세요. 17시에 안 한 것만 알려 드리고, 놓치면 다음 날 아침에 \'어제 미확인\'으로 알려 드립니다.</div>';
   } else {
     h = '<div class="note">업무와 지시가 같은 일로 보이는 짝입니다. <b>맞음</b>을 누르면 연결되고, 한쪽을 처리하면 다른 쪽도 같이 완료됩니다. 시험 기능이라 써 보고 별로면 없앱니다.</div>' +
       (d.pairs.length ? d.pairs.map(pair).join('') : '<div class="list"><div class="empty">같은 일로 보이는 짝이 없습니다.</div></div>') +
@@ -212,6 +227,31 @@ function row(x, mixed){
     '</div><div class="more">' + more + memoBox + '</div></div>';
 }
 
+function routineRow(x){
+  const id = 'routine:' + x.key;
+  const badge = x.done ? '완료' : x.every === '매일' ? (x.time ? x.time : '오늘') : x.over ? x.due + ' 지남' : x.due;
+  const cls = x.done ? 'none' : x.over ? 'over' : x.every === '매일' ? 'week' : 'month';
+  const acts = x.done ? '' : MEMO === id ? '' :
+    '<button class="btn ok quick" onclick="event.stopPropagation();routineOk(this,\'' + jsq(x.key) + '\')">이상 없음</button>';
+  const memoBox = MEMO === id
+    ? '<div class="memo"><input id="memo" placeholder="어떤 문제가 있는지 한 줄" onkeydown="if(event.key===\'Enter\')save(this,\'' + jsq(id) + '\')">' +
+      '<button class="btn ok" onclick="save(this,\'' + jsq(id) + '\')">저장</button><button class="btn" onclick="MEMO=null;render()">취소</button></div>'
+    : (x.done ? '' : '<div class="acts"><button class="btn ok" onclick="routineOk(this,\'' + jsq(x.key) + '\')">이상 없음</button><button class="btn" onclick="startMemo(\'' + jsq(id) + '\')">문제 있음</button></div>');
+  return '<div class="row' + (x.done ? ' done' : '') + (OPEN[id] || MEMO === id ? ' open' : '') + '" data-id="' + esc(id) + '"><div class="line" onclick="toggle(\'' + jsq(id) + '\')">' +
+    '<span class="due ' + cls + '">' + esc(badge) + '</span>' +
+    '<span class="what">' + (x.done ? '✓ ' : '') + esc(x.name) + '</span>' +
+    (x.problem ? '<span class="prob">문제: ' + esc(x.problem) + '</span>' : '') + acts +
+    '</div><div class="more">' + (x.steps.length ? '<ul>' + x.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '') +
+    '<div>업무관리 시트 · ' + esc(x.tab) + ' 탭 · ' + esc(x.every) + ' 점검</div>' + memoBox + '</div></div>';
+}
+function routineOk(btn, key){
+  btn.disabled = true; btn.textContent = '저장 중…';
+  google.script.run
+    .withSuccessHandler(() => { const x = (DATA.routines || []).find(r => r.key === key); if (x) { x.done = true; x.problem = ''; } render(); })
+    .withFailureHandler(e => { alert('저장하지 못했습니다: ' + e.message); btn.disabled = false; btn.textContent = '이상 없음'; })
+    .call('markRoutine', [key, true, '']);
+}
+
 function pair(p){
   const hl = s => p.words.reduce((a, w) => a.split(esc(w)).join('<mark>' + esc(w) + '</mark>'), esc(s));
   const args = '\'' + jsq(p.t) + '\',\'' + jsq(p.l) + '\'';
@@ -239,8 +279,16 @@ function removeLocal(kind, key){
 }
 function save(btn, id){
   const i = id.indexOf(':'), kind = id.slice(0, i), key = id.slice(i + 1);
-  const x = find(kind, key);
   const memo = (document.getElementById('memo') || {}).value || '';
+  if (kind === 'routine') {
+    btn.disabled = true; btn.textContent = '저장 중…';
+    google.script.run
+      .withSuccessHandler(() => { const r = DATA.routines.find(r => r.key === key); if (r) r.problem = memo.trim() || '문제 있음'; MEMO = null; render(); })
+      .withFailureHandler(e => { alert('저장하지 못했습니다: ' + e.message); btn.disabled = false; btn.textContent = '저장'; })
+      .call('markRoutine', [key, false, memo.trim()]);
+    return;
+  }
+  const x = find(kind, key);
   btn.disabled = true; btn.textContent = '저장 중…';
   const fail = e => { alert('저장하지 못했습니다: ' + e.message); btn.disabled = false; btn.textContent = '저장'; };
   const ok = () => {

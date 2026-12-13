@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '1단계 v1.1';
+const VERSION = '2단계 v2.0';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그', LINK: '같은일'
@@ -197,7 +197,8 @@ function groupRows(tab, rows) {
     const b = cell(r[0]), c = cell(r[1]), d = cell(r[2]), e = cell(r[3]);
     if (!b && !c && !d && !e) return;
     if (isHeader(b, c)) return;
-    if (b || c || !cur) {
+    if (!b && !c && !cur) return;                                   // 탭 맨 위 제목 줄
+    if (b || c) {
       cur = { tab: tab, row: i + 1, b: b, c: c, d: d ? [d] : [], e: e ? [e] : [] };
       out.push(cur);
     } else {
@@ -216,6 +217,7 @@ function groupRows(tab, rows) {
 
 function isHeader(b, c) {
   if (/^(마감\s*기한|기한|마감|일정|주기)$/.test(b) && /^(업무|업무명|업무 내용|업무\s*지침|내용|구분|)$/.test(c)) return true;
+  if (/^(마감\s*기한|기한|마감)$/.test(b) && /^업무[\s(]/.test(c) && /※/.test(c)) return true;   // "업무 (※클릭 시 매뉴얼 확인 가능)"
   if (/^업무\s*지침$/.test(c) && !b) return true;
   if (/^(일별|주별|월별|분기별|반기별|연도별)\s*업무$/.test(b) && !c) return true;
   return false;
@@ -241,7 +243,7 @@ function writeTasks(tasks) {
       '세부 단계(D)': t.d.join('\n'), '확인(E)': t.e.join('\n'), '주기': period,
       '마감규칙': mine ? prev['마감규칙'] : guessRule(period, t.b), '규칙 출처': mine ? '내가 수정' : '자동 추정',
       '종류': mine ? prev['종류'] : guessKind(text), '기록형': mine ? prev['기록형'] : guessRecordType(text),
-      '알림': mine ? prev['알림'] : (['월', '분기', '반기', '연'].indexOf(period) >= 0 ? 'Y' : 'N'),
+      '알림': mine ? prev['알림'] : (['일', '주', '월', '분기', '반기', '연'].indexOf(period) >= 0 ? 'Y' : 'N'),
       '메모': prev['메모'] || '', '가져온 시각': now
     };
     const info = taskInfo(r, today, H, done);
@@ -302,7 +304,7 @@ function guessRule(period, b) {
     if (md) return '매년 ' + (+md[1]) + '월 ' + (+md[2]) + '일';
     if (monthOnly) return '매년 ' + (+monthOnly[1]) + '월 말일';
   }
-  if (period === '주') { const w = t.match(/([월화수목금])요일/); if (w) return '매주 ' + w[1]; }
+  if (period === '주') { const w = t.match(/([월화수목금])요일/); return '매주 ' + (w ? w[1] : '금'); }   // 요일이 없으면 금요일 점검
   if (period === '일') { const tm = t.match(/\d{1,2}:\d{2}/); return '매일' + (tm ? ' ' + tm[0] : ''); }
   return '날짜 없음';
 }
@@ -327,7 +329,7 @@ function parseRule(rule) {
   if ((m = t.match(/^매년 ([\d,\s]+)월 말일/))) return { kind: 'yearly', months: nums(m[1]), day: 'end' };
   if ((m = t.match(/^매년 ([\d,\s]+)월 (\d{1,2})일/))) return { kind: 'yearly', months: nums(m[1]), day: +m[2] };
   if ((m = t.match(/^매주 ([월화수목금토일])/))) return { kind: 'weekly', weekday: WD.indexOf(m[1]) };
-  if (/^매일/.test(t)) return { kind: 'daily' };
+  if ((m = t.match(/^매일(?:\s+(\d{1,2}:\d{2}))?/))) return { kind: 'daily', time: m[1] || '' };
   return { kind: 'none' };
 }
 
@@ -354,7 +356,7 @@ function taskInfo(r, today, H, done) {
   const p = parseRule(r['마감규칙']);
   const info = { due: null, raw: null, start: null, label: '', level: '', section: '', reason: '' };
   if (p.kind === 'none') { info.label = r['마감규칙'] === '수령일 대기' ? '수령일 대기' : '날짜 없음'; return info; }
-  if (p.kind === 'weekly' || p.kind === 'daily') { info.label = '2단계(일·주 알림)에서 처리'; return info; }
+  if (p.kind === 'weekly' || p.kind === 'daily') return routineInfo(r, p, today, H, done, info);
   const list = dueDates(p, addDays(today, -120), addDays(today, 400), H);
   const isDone = function (d) { return !!done[r['키'] + '|' + ymd(d)]; };
   const ext = r['기록형'] === '외부';
@@ -392,6 +394,52 @@ function taskInfo(r, today, H, done) {
   }
   info.label = info.section ? info.section + ' · 마감 D-' + dn : '대기 · 마감 D-' + dn;
   return info;
+}
+
+/** 매일·매주 점검 업무: 이번 주기(오늘 / 이번 주)의 상태 */
+function routineInfo(r, p, today, H, done, info) {
+  const key = r['키'];
+  if (p.kind === 'daily') {
+    const prev = prevBiz(addDays(today, -1), H);
+    const missed = ymd(prev) >= routineSince() && !done[key + '|' + ymd(prev)];
+    if (!isBiz(today, H)) { info.label = '쉬는 날'; info.routine = { kind: 'daily', off: true, missedPrev: missed ? prev : null }; return info; }
+    const ok = !!done[key + '|' + ymd(today)];
+    info.due = today; info.raw = today;
+    info.routine = { kind: 'daily', due: today, done: ok, missedPrev: missed ? prev : null, time: p.time || '' };
+    info.label = ok ? '✅ 오늘 점검 완료' : '오늘 점검';
+    return info;
+  }
+  const mon = addDays(today, -((today.getDay() + 6) % 7));
+  const raw = addDays(mon, (p.weekday + 6) % 7);
+  const due = prevBiz(raw, H);
+  const ok = !!done[key + '|' + ymd(due)];
+  info.due = due; info.raw = raw;
+  info.routine = { kind: 'weekly', due: due, done: ok, over: !ok && today > due };
+  info.label = ok ? '✅ 이번 주 점검 완료' : today > due ? '⚠ 이번 주 점검 지남' : '이번 주 점검';
+  return info;
+}
+
+/** 매일 점검을 처음 켠 날 (그 전날 것은 '어제 미확인'으로 치지 않음) */
+function routineSince() {
+  const p = PropertiesService.getScriptProperties();
+  let v = p.getProperty('routineSince');
+  if (!v) { v = ymd(new Date()); p.setProperty('routineSince', v); }
+  return v;
+}
+
+/** 알림 대상 매일·매주 업무 목록 */
+function routineItems() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.TASK);
+  if (!sh) return [];
+  const H = holidays(), done = loadDone(), today = d0(new Date());
+  const out = [];
+  readTable(sh).rows.forEach(function (r) {
+    if (r['알림'] !== 'Y') return;
+    const info = taskInfo(r, today, H, done);
+    if (!info.routine) return;
+    out.push({ key: r['키'], name: taskName(r), r: info.routine });
+  });
+  return out;
 }
 
 function startOf(r, x, H) {
@@ -631,12 +679,26 @@ function getBoardData(refresh) {
   const fmt = function (d) { return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')'; };
 
   // 업무관리
-  const tasks = [], doneTasks = [];
+  const tasks = [], doneTasks = [], routines = [];
+  const recs = lastRecords();
   let noDate = 0;
   const tsh = ss.getSheetByName(TAB.TASK);
   (tsh ? readTable(tsh).rows : []).forEach(function (r) {
     if (r['알림'] !== 'Y') return;
     const info = taskInfo(r, today, H, done);
+    if (info.routine) {
+      const x = info.routine;
+      if (x.off && !x.missedPrev) return;
+      const rec = x.due ? recs[r['키'] + '|' + ymd(x.due)] : null;
+      routines.push({
+        kind: 'routine', key: r['키'], name: taskName(r), tab: r['탭'], every: x.kind === 'daily' ? '매일' : '매주',
+        due: x.due ? fmt(x.due) : '', done: !!x.done, over: !!x.over, off: !!x.off, time: x.time || '',
+        missedPrev: x.missedPrev ? fmt(x.missedPrev) : '',
+        problem: rec && !x.done && rec['상태'] === '확인 필요' ? String(rec['① 어떻게 해결'] || '문제 있음') : '',
+        steps: String(r['세부 단계(D)'] || '').split('\n').filter(String).slice(0, 6)
+      });
+      return;
+    }
     if (!info.due) { noDate++; return; }
     const dn = Math.round((info.due - today) / 864e5);
     const base = {
@@ -703,7 +765,7 @@ function getBoardData(refresh) {
   return {
     now: stamp(new Date()), today: fmt(today), version: VERSION,
     test: cfg('시험 모드') !== '꺼짐', url: ss.getUrl(), noDate: noDate,
-    tasks: tasks, doneTasks: doneTasks, leads: leads, pairs: pairs, linked: linked
+    tasks: tasks, doneTasks: doneTasks, routines: routines, leads: leads, pairs: pairs, linked: linked
   };
 }
 
@@ -796,6 +858,35 @@ function markLead(key, action, memo, noChain) {
   return true;
 }
 
+/** 보드 버튼: 매일·매주 점검. ok=true면 '이상 없음'(완료), false면 '문제 있음'(메모와 함께, 계속 남음) */
+function markRoutine(key, ok, memo) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.TASK);
+  const r = sh && readTable(sh).rows.filter(function (x) { return x['키'] === key; })[0];
+  if (!r) throw new Error('해당 업무를 찾지 못했습니다. 지금 가져오기 후 다시 해 주세요.');
+  const info = taskInfo(r, d0(new Date()), holidays(), loadDone());
+  if (!info.routine || !info.due) throw new Error('오늘은 점검하는 날이 아닙니다.');
+  const now = stamp(new Date());
+  ensureSheet(TAB.REC, REC_H).appendRow([now, key, taskName(r), ymd(info.due), ok ? '증빙 확인 완료' : '확인 필요',
+    ok ? (memo || '이상 없음') : (memo || '문제 있음'), '', '', '보드에서 SV 직접 확인 ' + now]);
+  log('보드', (ok ? '이상 없음' : '문제 있음') + ' · ' + taskName(r));
+  return true;
+}
+
+/** 현황판에서 이름으로 기능 부르기 (시작 코드 없이 쓸 때) */
+function call(name, args) {
+  const g = typeof globalThis !== 'undefined' ? globalThis : this;
+  if (typeof g[name] !== 'function') throw new Error('없는 기능입니다: ' + name);
+  return g[name].apply(null, args || []);
+}
+
+/** 기록 탭에서 키|마감일별 마지막 기록 */
+function lastRecords() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.REC);
+  const out = {};
+  if (sh) readTable(sh).rows.forEach(function (r) { out[r['키'] + '|' + dateKey(r['마감일'])] = r; });
+  return out;
+}
+
 /** 보드 버튼: 업무를 이번 주기 완료로 기록. 같은 일로 연결된 지시도 같이 처리함 */
 function markTask(key, memo, noChain) {
   const sh = SpreadsheetApp.getActive().getSheetByName(TAB.TASK);
@@ -843,6 +934,13 @@ function morningDigest() {
   const title = { '오늘 마감': '■ 오늘 마감', '오늘 시작': '■ 오늘 시작 (움직이기 시작하는 날)', '진행 중': '■ 진행 중', '놓침': '■ 놓친 것 (마감 지남)' };
   const parts = [];
   if (leads.length) parts.push('■ 팀장 지시 (처리 안 함 ' + leads.length + '건)\n' + leads.sort(function (a, b) { return (b.over - a.over) || (b.todayDue - a.todayDue); }).map(leadLine).join('\n'));
+  const rt = routineItems();
+  const missed = rt.filter(function (x) { return x.r.missedPrev; });
+  if (missed.length) parts.push('■ 어제 미확인 (매일 점검)\n' + missed.map(function (x) { return '· ' + x.name + ' (' + ymd(x.r.missedPrev) + ')'; }).join('\n'));
+  if (new Date().getDay() === 1) {
+    const wk = rt.filter(function (x) { return x.r.kind === 'weekly' && !x.r.done; });
+    if (wk.length) parts.push('■ 이번 주 점검 (매주)\n' + wk.map(function (x) { return '· ' + x.name + ' → ' + ymd(x.r.due) + '(' + WD[x.r.due.getDay()] + ')까지'; }).join('\n'));
+  }
   order.forEach(function (s) {
     const xs = items.filter(function (x) { return x.section === s; });
     if (xs.length) parts.push(title[s] + '\n' + xs.map(lineOf).join('\n'));
@@ -879,6 +977,13 @@ function eveningCheck() {
   const parts = [];
   const dueToday = items.filter(function (x) { return x.section === '오늘 마감'; });
   if (dueToday.length) parts.push('■ 오늘 마감인데 기록 없음\n' + dueToday.map(lineOf).join('\n'));
+  const rt = routineItems();
+  const daily = rt.filter(function (x) { return x.r.kind === 'daily' && !x.r.off && !x.r.done; });
+  if (daily.length) parts.push('■ 오늘 매일 점검 안 한 것\n' + daily.map(function (x) { return '· ' + x.name; }).join('\n'));
+  if (today.getDay() === 5) {
+    const wk = rt.filter(function (x) { return x.r.kind === 'weekly' && !x.r.done; });
+    if (wk.length) parts.push('■ 이번 주 점검 남은 것 (매주)\n' + wk.map(function (x) { return '· ' + x.name; }).join('\n'));
+  }
   const recv = leads.filter(function (l) { return l.receivedToday; });
   parts.push('■ 오늘 받은 팀장 지시 중 처리 안 함: ' + recv.length + '건' + (recv.length ? '\n' + recv.map(leadLine).join('\n') : ''));
   if (today.getDay() === 5) {
