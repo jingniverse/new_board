@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '2단계 v2.3';
+const VERSION = '2단계 v2.4 (통합 화면)';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그', LINK: '같은일'
@@ -793,7 +793,7 @@ function getBoardData(refresh) {
   }).filter(function (p) { return p.open; });
 
   return {
-    now: stamp(new Date()), today: fmt(today), version: VERSION,
+    now: stamp(new Date()), today: fmt(today), todayYmd: todayS, version: VERSION,
     test: cfg('시험 모드') !== '꺼짐', url: ss.getUrl(), noDate: noDate,
     tasks: tasks, doneTasks: doneTasks, routines: routines, leads: leads, pairs: pairs, linked: linked
   };

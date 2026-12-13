@@ -3,273 +3,465 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-  :root{--bg:#f5f6f8;--card:#fff;--line:#e3e6eb;--ink:#1d2330;--sub:#6b7485;
-    --red:#d93b3b;--red-bg:#fdecec;--amber:#c77700;--amber-bg:#fff4e0;--blue:#2f6fde;--blue-bg:#eaf1fd;
-    --violet:#7a4fd6;--violet-bg:#f1ebfd;--green:#1f8a4c;--green-bg:#e7f6ed;--gray-bg:#eef0f3}
+  :root{--bg:#F4F5F7;--card:#fff;--line:#E4E7EC;--line2:#EEF0F3;--ink:#1A1D23;--sub:#5B6270;--mute:#98A2B3;
+    --red:#A61B1B;--red-bg:#FDECEC;--red-dot:#D92D20;--org:#A33A0B;--org-bg:#FFF1E6;--org-dot:#E8590C;
+    --blue:#1F4FB5;--blue-bg:#EAF1FD;--blue-dot:#2563EB;--vio:#5B2DB3;--vio-bg:#F1ECFB;--vio-dot:#7C3AED;
+    --grn:#146C43;--grn-bg:#E7F6EF;--amb:#7A5300;--amb-bg:#FFF4D6;--gray-bg:#EEF2F7}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-  .wrap{max-width:900px;margin:0 auto;padding:16px}
-  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  header h1{font-size:20px;margin:0}
-  header .today{color:var(--sub)}
-  header .sp{flex:1}
-  .badge{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--amber-bg);color:var(--amber)}
-  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer;color:var(--ink);text-decoration:none;white-space:nowrap}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+  button,input{font:inherit;color:inherit}
+  .app{display:flex;min-height:100vh}
+  nav{flex:0 0 210px;background:#fff;border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:2px}
+  nav .logo{font-size:18px;font-weight:700;padding:0 12px 14px;display:flex;align-items:center;gap:8px}
+  .nv{display:flex;justify-content:space-between;align-items:center;width:100%;padding:10px 12px;min-height:42px;border:0;background:none;border-radius:10px;cursor:pointer;text-align:left;font-size:15px}
+  .nv:hover{background:#F7F8FA}
+  .nv.on{background:var(--blue-bg);color:var(--blue);font-weight:700}
+  .nv .c{font-size:13px;color:var(--sub)} .nv.on .c{color:var(--blue)}
+  .nv.trial{color:var(--vio)} .nv.trial.on{background:var(--vio-bg)}
+  nav .gap{flex:1}
+  nav .foot{font-size:12px;color:var(--sub);padding:10px 12px;line-height:1.6}
+  nav .foot a{color:var(--sub)}
+  .badge{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--amb-bg);color:var(--amb);font-weight:500}
+  main{flex:1;min-width:0;padding:22px 26px 40px;display:flex;flex-direction:column;gap:14px}
+  .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px}
+  .top .date{font-size:14px;color:var(--sub)}
+  .top h1{margin:2px 0 0;font-size:25px;font-weight:700}
+  .btn{border:1px solid #D0D5DD;background:#fff;border-radius:10px;padding:0 16px;min-height:40px;cursor:pointer;white-space:nowrap;font-size:14px}
+  .btn:hover{background:#F7F8FA}
   .btn:disabled{opacity:.5;cursor:default}
-  .btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
-  .btn.ok{background:var(--green);color:#fff;border-color:var(--green)}
-  .brief{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0;font-size:16px}
-  .brief b.r{color:var(--red)} .brief b.a{color:var(--amber)} .brief b.v{color:var(--violet)} .brief .z{color:var(--sub)}
-  .tabs{display:flex;gap:6px;border-bottom:2px solid var(--line);margin-top:8px;overflow-x:auto}
-  .tab{padding:10px 14px;cursor:pointer;color:var(--sub);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap;font-weight:600}
-  .tab.on{color:var(--ink);border-color:var(--ink)}
-  .tab .c{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--gray-bg);font-size:12px;margin-left:4px;text-align:center}
-  .tab.trial{color:var(--violet)} .tab.trial .c{background:var(--violet-bg)}
-  .grp{margin:18px 0 6px;font-size:13px;font-weight:700;color:var(--sub)}
-  .grp.red{color:var(--red)}
-  .grp small{font-weight:400}
-  .list{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-  .row{border-top:1px solid var(--line)}
+  .btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .btn.ok{background:#146C43;color:#fff;border-color:#146C43}
+  .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .tile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:left;cursor:pointer}
+  .tile:hover{border-color:#C7CDD6}
+  .tile .l{font-size:13px;color:var(--sub)} .tile .n{font-size:28px;font-weight:700;line-height:1.3}
+  .hero{background:var(--ink);color:#fff;border-radius:16px;padding:18px 22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+  .hero .k{font-size:13px;color:#FDBA8C;font-weight:700}
+  .hero .t{font-size:21px;font-weight:700;line-height:1.4;margin:2px 0;word-break:keep-all}
+  .hero .s{font-size:14px;color:#C9CED6}
+  .hero .acts{display:flex;gap:8px;flex-wrap:wrap}
+  .hero .b1{background:#fff;color:var(--ink);border:0;font-weight:700}
+  .hero .b2{background:transparent;color:#fff;border-color:#5B6270}
+  .hero.calm{background:#fff;color:var(--ink);border:1px solid var(--line)} .hero.calm .k{color:var(--grn)} .hero.calm .s{color:var(--sub)}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+  .seg{display:inline-flex;background:#E6E9EE;border-radius:10px;padding:3px;gap:2px}
+  .seg button{border:0;background:transparent;border-radius:8px;padding:0 14px;min-height:34px;cursor:pointer;color:#3B4352;font-size:14px}
+  .seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(16,24,40,.12)}
+  .search{min-height:36px;width:200px;border:1px solid #D0D5DD;border-radius:8px;padding:0 12px;font-size:14px;background:#fff}
+  .dayon{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--blue-bg);color:var(--blue);border-radius:999px;padding:4px 6px 4px 12px}
+  .dayon button{border:0;background:#fff;border-radius:999px;width:22px;height:22px;cursor:pointer;color:var(--blue)}
+  h2.g{margin:8px 0 6px;font-size:15px;font-weight:700} h2.g small{font-weight:500;color:var(--sub);margin-left:6px}
+  h2.g.over{color:var(--red)} h2.g.today{color:var(--org)}
+  .list{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:1px solid var(--line2);cursor:pointer}
   .row:first-child{border-top:0}
-  .line{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer}
-  .line:hover{background:#fafbfc}
-  .due{flex:0 0 78px;font-weight:700;font-size:14px;text-align:center;border-radius:6px;padding:3px 0}
-  .due.over{background:var(--red-bg);color:var(--red)}
-  .due.today{background:var(--red);color:#fff}
-  .due.week{background:var(--amber-bg);color:var(--amber)}
-  .due.month{background:var(--blue-bg);color:var(--blue)}
-  .due.ahead{background:var(--green-bg);color:var(--green)}
-  .due.none{background:var(--gray-bg);color:var(--sub)}
-  .src{flex:0 0 auto;font-size:12px;padding:1px 7px;border-radius:5px;font-weight:600}
-  .src.t{background:#e8eef7;color:#355c9a}
-  .src.l{background:var(--violet-bg);color:var(--violet)}
-  .what{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .what.q{font-weight:500}
-  .warn{color:var(--red);font-weight:700}
-  .link{flex:0 0 auto;font-size:12px;color:var(--violet);background:var(--violet-bg);padding:2px 8px;border-radius:10px;cursor:pointer;white-space:nowrap}
-  .link.guess{background:#fff;border:1px dashed var(--violet)}
-  .quick{flex:0 0 auto}
-  .more{display:none;padding:0 14px 14px 102px;color:var(--sub);font-size:14px}
-  .row.open .more{display:block}
-  .more .full{color:var(--ink);white-space:pre-wrap;margin-bottom:6px}
-  .more .reason{color:var(--ink);font-weight:600;margin-bottom:4px}
-  .more ul{margin:4px 0 6px;padding-left:18px}
-  .more .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-  .memo{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-  .memo input{flex:1;min-width:200px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px}
-  .memo .hint{width:100%;font-size:12px;color:var(--violet)}
-  .flash{animation:fl 1.4s}
-  @keyframes fl{0%,40%{background:#fff3b0}100%{background:transparent}}
-  .pair{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+  .row:hover{background:#F7F9FC}
+  .chk{width:24px;height:24px;flex:none;border-radius:50%;border:2px solid var(--mute);background:#fff;cursor:pointer;padding:0}
+  .chk:hover{border-color:#146C43;background:var(--grn-bg)}
+  .chk.sq{border-radius:6px}
+  .body{flex:1;min-width:0}
+  .name{font-size:16px;font-weight:500;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .name.q{font-weight:400}
+  .sub{font-size:13px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chips{display:flex;gap:6px;flex:none;align-items:center}
+  .chip{font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .c-task{background:var(--blue-bg);color:var(--blue)} .c-lead{background:var(--vio-bg);color:var(--vio)}
+  .c-ext{background:var(--amb-bg);color:var(--amb)} .c-link{background:var(--vio-bg);color:var(--vio);cursor:pointer}
+  .c-guess{background:#fff;color:var(--vio);border:1px dashed var(--vio-dot);cursor:pointer}
+  .c-over{background:var(--red-bg);color:var(--red)} .c-today{background:var(--org-bg);color:var(--org)}
+  .c-week,.c-month{background:var(--gray-bg);color:#3B4352} .c-ahead{background:var(--grn-bg);color:var(--grn)} .c-none{background:var(--gray-bg);color:var(--sub)}
+  .c-rt{background:var(--grn-bg);color:var(--grn)} .c-prob{background:var(--red-bg);color:var(--red);max-width:200px;overflow:hidden;text-overflow:ellipsis}
+  .warn{color:var(--red-dot);font-weight:700}
+  .row.done .name{color:var(--sub)} .row.done .chk{background:var(--grn-bg);border-color:#146C43}
+  .empty{padding:18px;color:var(--sub);text-align:center}
+  .note{font-size:13px;color:var(--sub);margin:4px 2px}
+  .kb{display:grid;grid-template-columns:repeat(var(--n),minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:4px}
+  .col{background:#E6E9EE;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:200px}
+  .col h3{margin:0 2px 4px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+  .col h3 span{font-size:12px;background:#fff;border-radius:999px;padding:1px 9px;color:#3B4352}
+  .card{background:#fff;border-radius:10px;padding:12px;box-shadow:0 1px 2px rgba(16,24,40,.08);border-top:4px solid var(--edge,#98A2B3);cursor:pointer}
+  .card .name{white-space:normal;margin:6px 0 10px;font-size:15px}
+  .card .ft{display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .card .d{font-size:13px;font-weight:700}
+  .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);background:#fff;border-radius:12px;overflow:hidden}
+  .cal .h{padding:6px 8px;font-size:12px;font-weight:700;background:#F7F8FA;border-right:1px solid var(--line);border-bottom:1px solid var(--line);color:#3B4352}
+  .cal .d{min-height:96px;padding:5px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px;min-width:0}
+  .cal .d.out{background:#FAFAFB} .cal .d.tod{background:#F3F7FF}
+  .cal .num{font-size:12px;font-weight:500;padding:1px 4px;align-self:flex-start;border-radius:999px;color:var(--ink);background:none;border:0;cursor:pointer}
+  .cal .out .num{color:var(--mute)} .cal .tod .num{background:var(--blue-dot);color:#fff;padding:1px 8px;font-weight:700}
+  .ev{font-size:12px;line-height:1.35;padding:2px 6px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border:0;text-align:left}
+  .ev.task{background:var(--blue-bg);color:var(--blue)} .ev.lead{background:var(--vio-bg);color:var(--vio)} .ev.over{background:var(--red-bg);color:var(--red)}
+  .ev.more{background:none;color:var(--sub)}
+  .tw{overflow-x:auto}
+  table.t{width:100%;min-width:720px;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .t th,.t td{padding:11px 14px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle;font-size:14px}
+  .t thead th{background:#F7F8FA;font-size:13px;color:#3B4352;font-weight:700}
+  .t tbody tr{cursor:pointer} .t tbody tr:hover{background:#F7F9FC}
+  .t tbody tr:last-child td{border-bottom:0}
+  .t td.nm{font-size:15px;font-weight:500;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  aside{flex:0 0 280px;padding:22px 20px 22px 0;display:flex;flex-direction:column;gap:14px}
+  .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .box h2{margin:0 0 8px;font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .box h2 small{font-weight:500;color:var(--sub);font-size:12px}
+  .mini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+  .mini .w{font-size:11px;color:var(--sub);padding:3px 0}
+  .mini button{border:0;background:none;border-radius:8px;padding:4px 0 2px;font-size:12px;cursor:pointer;color:var(--ink)}
+  .mini button:hover{background:#F2F4F7}
+  .mini button.out{color:var(--mute)} .mini button.tod{background:var(--blue-dot);color:#fff;font-weight:700}
+  .mini button.sel{outline:2px solid var(--blue-dot)}
+  .mini i{display:block;width:5px;height:5px;border-radius:50%;margin:2px auto 0;background:transparent}
+  .rt{display:flex;align-items:center;gap:10px;min-height:40px;border-top:1px solid var(--line2);font-size:14px}
+  .rt .nm{flex:1;min-width:0;cursor:pointer}
+  .rt .nm.dn{color:var(--sub);text-decoration:line-through}
+  .rt small{font-size:12px;color:var(--sub)}
+  .miss{font-size:13px;color:var(--red);background:var(--red-bg);border-radius:8px;padding:6px 10px;margin-bottom:6px}
+  .pair{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
   .pair .sides{display:grid;grid-template-columns:1fr 30px 1fr;gap:8px;align-items:center}
   .pair .side{background:var(--bg);border-radius:8px;padding:10px;font-size:14px}
   .pair .side .k{font-size:12px;color:var(--sub);margin-bottom:2px}
-  .pair .eq{text-align:center;font-size:20px;color:var(--violet)}
+  .pair .eq{text-align:center;font-size:20px;color:var(--vio)}
   .pair .why{font-size:13px;color:var(--sub);margin:10px 0 8px}
   .pair mark{background:#fff3b0;padding:0 2px}
   .pair .acts{display:flex;gap:6px}
-  .note{font-size:13px;color:var(--sub);margin:10px 2px}
-  .empty{padding:16px;color:var(--sub);text-align:center}
-  details summary{cursor:pointer;color:var(--sub);font-size:13px;font-weight:700;margin:18px 0 6px}
-  .hide{display:none}
-  .row.done .what{color:var(--sub);font-weight:500}
-  .row.done .due{background:var(--gray-bg);color:var(--sub)}
-  .prob{flex:0 0 auto;font-size:12px;color:var(--red);background:var(--red-bg);padding:2px 8px;border-radius:10px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .every{flex:0 0 auto;font-size:12px;padding:1px 7px;border-radius:5px;font-weight:600;background:var(--amber-bg);color:var(--amber)}
-  footer{color:var(--sub);font-size:12px;margin:20px 2px}
-  @media (max-width:640px){
-    .wrap{padding:12px}
-    .due{flex-basis:64px;font-size:13px}
-    .more{padding-left:14px}
-    .pair .sides{grid-template-columns:1fr}
-    .pair .eq{transform:rotate(90deg)}
-    .quick{display:none}
-    .link .lt{display:none}
-    .what{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .mbg{position:fixed;inset:0;background:rgba(16,24,40,.45);display:flex;align-items:flex-start;justify-content:center;padding:60px 16px;z-index:10;overflow-y:auto}
+  .modal{background:#fff;border-radius:16px;width:100%;max-width:560px;padding:22px 24px;box-shadow:0 20px 40px rgba(16,24,40,.2)}
+  .modal h3{margin:8px 0 10px;font-size:20px;line-height:1.4;word-break:keep-all}
+  .modal .meta{font-size:14px;color:var(--sub);line-height:1.7}
+  .modal .full{white-space:pre-wrap;font-size:15px;background:var(--bg);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+  .modal .reason{font-weight:700;color:var(--red);margin-bottom:4px}
+  .modal ol{margin:8px 0;padding-left:20px;font-size:14px}
+  .modal label{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}
+  .modal input{width:100%;min-height:42px;border:1px solid #D0D5DD;border-radius:10px;padding:0 12px;font-size:15px}
+  .modal .hint{font-size:12px;color:var(--vio);margin-top:6px}
+  .modal .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .modal .acts .sp{flex:1}
+  .flash{animation:fl 1.4s} @keyframes fl{0%,40%{background:#fff3b0}100%{background:transparent}}
+  @media (max-width:980px){
+    .app{flex-wrap:wrap}
+    main{flex:1 1 500px}
+    aside{flex:1 1 100%;padding:0 16px 24px;flex-direction:row;flex-wrap:wrap}
+    aside .box{flex:1 1 280px}
+  }
+  @media (max-width:720px){
+    nav{flex:1 1 100%;flex-direction:row;overflow-x:auto;padding:10px;gap:6px;border-right:0;border-bottom:1px solid var(--line)}
+    nav .logo,nav .gap,nav .foot{display:none}
+    .nv{width:auto;flex:none;gap:6px;border:1px solid var(--line);border-radius:999px;min-height:38px}
+    main{padding:14px 12px 24px}
+    .top h1{font-size:21px}
+    .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hero .t{font-size:18px}
+    .row{padding:10px 12px}
+    .name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .row .chips .c-task,.row .chips .c-lead,.row .chips .c-ext{display:none}
+    .search{width:100%}
+    .pair .sides{grid-template-columns:1fr} .pair .eq{transform:rotate(90deg)}
+    aside{padding:0 12px 20px}
   }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>알리미</h1><span class="today" id="today"></span><span id="testBadge"></span>
-    <span class="sp"></span>
-    <button class="btn primary" id="refresh" onclick="load(true)">지금 가져오기</button>
-    <a class="btn" id="sheetLink" href="#" target="_blank">시트 열기</a>
-  </header>
-  <div class="brief" id="brief">불러오는 중…</div>
-  <div class="tabs" id="tabs"></div>
-  <div id="pane"></div>
-  <footer id="foot"></footer>
+<div class="app">
+  <nav id="nav"><div class="logo">알리미</div></nav>
+  <main>
+    <div class="top">
+      <div><div class="date" id="date">불러오는 중…</div><h1 id="headline">&nbsp;</h1></div>
+      <button class="btn dark" id="refresh" onclick="load(true)">지금 가져오기</button>
+    </div>
+    <div id="tiles" class="tiles"></div>
+    <div id="hero"></div>
+    <div id="bar" class="bar"></div>
+    <div id="pane"></div>
+  </main>
+  <aside id="aside"></aside>
 </div>
+<div id="modal"></div>
 
 <script>
-let DATA = null, TAB = 'urgent', OPEN = {}, MEMO = null;
-const G = [
-  ['over', '마감 지남', 'red'], ['today', '오늘 마감', 'red'], ['week', '이번 주', ''], ['month', '이번 달', ''],
-  ['ahead', '미리 준비', '', '다음 달 이후 마감 · 준비 시작됨'], ['none', '기한 없음', '']
-];
+let DATA = null, FILTER = 'all', VIEW = 'list', DAY = null, Q = '', MODAL = null;
+const G = [['over', '마감 지남'], ['today', '오늘'], ['week', '이번 주'], ['month', '이번 달'], ['ahead', '미리 준비', '다음 달 이후 마감 · 준비 시작됨'], ['none', '기한 없음']];
+const GI = {}; G.forEach((g, i) => GI[g[0]] = i);
+const EDGE = {over: '#D92D20', today: '#E8590C', week: '#2563EB', month: '#98A2B3', ahead: '#146C43', none: '#98A2B3'};
+const DUEC = {over: '#A61B1B', today: '#A33A0B', week: '#1F4FB5', month: '#3B4352', ahead: '#146C43', none: '#5B6270', later: '#3B4352'};
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const LIST_F = ['all', 'task', 'lead'];
+
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function jsq(s){return esc(String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));}
+const $ = id => document.getElementById(id);
 
 function load(refresh, quiet){
-  const b = document.getElementById('refresh');
+  const b = $('refresh');
   b.disabled = true; b.textContent = refresh ? '가져오는 중…' : (quiet ? '새로 고치는 중…' : '불러오는 중…');
   google.script.run
     .withSuccessHandler(d => { DATA = d; render(); b.disabled = false; b.textContent = '지금 가져오기'; })
-    .withFailureHandler(e => { if (!quiet) document.getElementById('pane').innerHTML = '<div class="empty">불러오지 못했습니다: ' + esc(e.message) + '</div>'; b.disabled = false; b.textContent = '다시 시도'; })
+    .withFailureHandler(e => { if (!quiet) $('pane').innerHTML = '<div class="list"><div class="empty">불러오지 못했습니다: ' + esc(e.message) + '</div></div>'; b.disabled = false; b.textContent = '다시 시도'; })
     .getBoardData(!!refresh);
 }
 
 const T = () => DATA.tasks;
 const L = () => DATA.leads.filter(l => !l.notice);
 const N = () => DATA.leads.filter(l => l.notice);
-const find = (kind, key) => (kind === 'task' ? DATA.tasks : DATA.leads).find(x => x.key === key);
-
-function render(){
-  const d = DATA;
-  document.getElementById('today').textContent = '오늘 ' + d.today;
-  document.getElementById('testBadge').innerHTML = d.test ? '<span class="badge">시험 모드</span>' : '';
-  document.getElementById('sheetLink').href = d.url;
-  const all = T().concat(L());
-  const R = d.routines || [];
-  const rLeft = R.filter(x => !x.done && !x.off).length;
-  const cnt = g => all.filter(x => x.g === g).length;
-  const part = (n, label, cls) => n ? '<b class="' + cls + '">' + label + ' ' + n + '</b>' : '<span class="z">' + label + ' 0</span>';
-  document.getElementById('brief').innerHTML = [
-    part(cnt('over'), '마감 지남', 'r'), part(cnt('today'), '오늘', 'r'), part(cnt('week'), '이번 주', 'a'),
-    part(L().length, '처리 전 지시', 'v'), part(rLeft, '매일·매주 점검 남음', 'a')
-  ].join(' · ');
-  const tabs = [
-    ['urgent', '급한 순서', all.length], ['task', '업무관리', T().length],
-    ['lead', '팀장지시', L().length + N().length], ['routine', '매일·매주', rLeft], ['match', '같은 일 확인 (시험)', d.pairs.length, 'trial']
-  ];
-  document.getElementById('tabs').innerHTML = tabs.map(t =>
-    '<div class="tab' + (t[0] === TAB ? ' on' : '') + (t[3] ? ' ' + t[3] : '') + '" onclick="show(\'' + t[0] + '\')">' + t[1] + '<span class="c">' + t[2] + '</span></div>').join('');
-  let h = '';
-  if (TAB === 'urgent') {
-    h = grouped(all, true, '급한 일이 없습니다.') + '<div class="note">업무와 지시를 섞어서 마감이 급한 순서로 보여줍니다. 줄을 누르면 자세한 내용이 펼쳐집니다.</div>';
-  } else if (TAB === 'task') {
-    h = grouped(T(), false, '이번 달에 할 업무가 없습니다.') +
-      (d.doneTasks.length ? '<details><summary>이번 달 완료 ' + d.doneTasks.length + '건</summary><div class="list">' +
-        d.doneTasks.map(t => '<div class="row"><div class="line" style="cursor:default"><span class="due none">' + esc(t.due) + '</span><span class="what" style="color:var(--sub)">✓ ' + esc(t.name) + '</span></div></div>').join('') + '</div></details>' : '') +
-      '<div class="note">업무관리 시트에서 이번 달에 할 일과, 다음 달 마감이지만 준비를 시작해야 하는 일만 보여줍니다.' + (d.noDate ? ' (마감일을 못 읽은 업무 ' + d.noDate + '건은 시트에서 확인)' : '') + '</div>';
-  } else if (TAB === 'lead') {
-    h = grouped(L(), false, '처리할 팀장 지시가 없습니다.') +
-      (N().length ? '<div class="grp">공지 · 확인만 <small>(최근 7일)</small></div><div class="list">' + N().map(x => row(x, false)).join('') + '</div>' : '') +
-      '<div class="note">팀장님 지시 중 아직 처리하지 않은 것만 보여줍니다.</div>';
-  } else if (TAB === 'routine') {
-    const miss = R.filter(x => x.missedPrev);
-    const day = R.filter(x => x.every === '매일' && !x.off), week = R.filter(x => x.every === '매주');
-    const sort = xs => xs.slice().sort((a, b) => (a.done - b.done) || (b.over - a.over));
-    h = (miss.length ? '<div class="grp red">어제 미확인</div><div class="list">' + miss.map(x =>
-          '<div class="row"><div class="line" style="cursor:default"><span class="due over">' + esc(x.missedPrev) + '</span><span class="what">' + esc(x.name) + '</span></div></div>').join('') + '</div>' : '') +
-      '<div class="grp">오늘 (매일)</div>' + (day.length ? '<div class="list">' + sort(day).map(routineRow).join('') + '</div>' : '<div class="list"><div class="empty">오늘은 쉬는 날입니다.</div></div>') +
-      (week.length ? '<div class="grp">이번 주 (매주)</div><div class="list">' + sort(week).map(routineRow).join('') + '</div>' : '') +
-      '<div class="note">매일·매주 하는 점검입니다. 문제없으면 <b>이상 없음</b> 한 번, 문제가 있으면 <b>문제 있음</b>에 한 줄 남기세요. 17시에 안 한 것만 알려 드리고, 놓치면 다음 날 아침에 \'어제 미확인\'으로 알려 드립니다.</div>';
-  } else {
-    h = '<div class="note">업무와 지시가 같은 일로 보이는 짝입니다. <b>맞음</b>을 누르면 연결되고, 한쪽을 처리하면 다른 쪽도 같이 완료됩니다. 시험 기능이라 써 보고 별로면 없앱니다.</div>' +
-      (d.pairs.length ? d.pairs.map(pair).join('') : '<div class="list"><div class="empty">같은 일로 보이는 짝이 없습니다.</div></div>') +
-      (d.linked.length ? '<div class="grp">이미 연결된 짝</div><div class="list">' + d.linked.map(p =>
-        '<div class="row"><div class="line" style="cursor:default"><span class="what">' + esc(p.tName) + ' ⇄ "' + esc(p.lText) + '"</span>' +
-        '<button class="btn" onclick="judge(this,\'' + jsq(p.t) + '\',\'' + jsq(p.l) + '\',\'끊음\')">연결 끊기</button></div></div>').join('') + '</div>' : '');
-  }
-  document.getElementById('pane').innerHTML = h;
-  document.getElementById('foot').textContent = '마지막으로 읽은 시각 ' + d.now + ' · ' + d.version;
-  const m = document.getElementById('memo'); if (m) m.focus();
+const R = () => DATA.routines || [];
+const find = (kind, key) => kind === 'routine' ? R().find(x => x.key === key) : (kind === 'task' ? DATA.tasks : DATA.leads).find(x => x.key === key);
+const idOf = x => x.kind + ':' + x.key;
+const titleOf = x => x.kind === 'task' ? x.name : x.text;
+const sortX = xs => xs.slice().sort((a, b) => (GI[a.g] - GI[b.g]) || (a.g === 'none' ? a.age - b.age : (a.dn - b.dn)) || (a.kind === b.kind ? 0 : a.kind === 'task' ? -1 : 1));
+function base(){ return FILTER === 'task' ? T() : FILTER === 'lead' ? L().concat(N()) : T().concat(L()); }
+function shown(){
+  let xs = base();
+  if (DAY) xs = xs.filter(x => x.dueYmd === DAY);
+  if (Q) { const q = Q.toLowerCase(); xs = xs.filter(x => titleOf(x).toLowerCase().indexOf(q) >= 0); }
+  return sortX(xs);
+}
+function dueText(x){
+  if (x.g === 'over') return (-x.dn) + '일 지남';
+  if (x.g === 'today') return '오늘';
+  if (x.g === 'none') return x.age > 0 ? x.age + '일 전 받음' : '오늘 받음';
+  return x.due;
+}
+function leftText(x){ return x.dn == null ? '' : x.dn < 0 ? (-x.dn) + '일 지남' : x.dn === 0 ? '오늘' : x.dn + '일'; }
+function subText(x){
+  if (x.kind === 'task') return [x.tab, x.boss ? '센터장 필요' : '', x.start && x.g !== 'over' && x.g !== 'today' ? '알림 시작 ' + x.start : ''].filter(String).join(' · ');
+  return (x.notice ? '공지·확인만' : '팀장 지시') + ' · ' + String(x.got).slice(5, 16) + ' 받음' + (x.room ? ' · ' + x.room : '');
+}
+function kindChip(x){ return '<span class="chip ' + (x.kind === 'task' ? 'c-task">업무' : 'c-lead">지시') + '</span>'; }
+function chips(x, withKind){
+  const isT = x.kind === 'task';
+  let h = withKind ? kindChip(x) : '';
+  if (isT && x.ext) h += '<span class="chip c-ext">외부 기록</span>';
+  const partner = x.link && find(isT ? 'lead' : 'task', x.link);
+  if (partner) h += '<span class="chip c-link" title="같은 일로 연결됨" onclick="jump(event,\'' + (isT ? 'lead' : 'task') + '\',\'' + jsq(x.link) + '\')">🔗 같은 일</span>';
+  else if (x.guess) h += '<span class="chip c-guess" onclick="event.stopPropagation();setFilter(\'match\')">🔗? 확인</span>';
+  h += '<span class="chip c-' + x.g + '">' + esc(dueText(x)) + '</span>';
+  return h;
 }
 
-function grouped(items, mixed, emptyMsg){
-  if (!items.length) return '<div class="list" style="margin-top:14px"><div class="empty">' + emptyMsg + '</div></div>';
-  return G.map(g => {
-    const xs = items.filter(x => x.g === g[0]).sort((a, b) =>
-      g[0] === 'none' ? a.age - b.age : (a.dn - b.dn) || (a.kind === b.kind ? 0 : a.kind === 'task' ? -1 : 1));
-    if (!xs.length) return '';
-    return '<div class="grp ' + g[2] + '">' + g[1] + (g[3] ? ' <small>' + g[3] + '</small>' : '') + '</div><div class="list">' + xs.map(x => row(x, mixed)).join('') + '</div>';
-  }).join('');
+function render(){
+  const d = DATA, all = T().concat(L()), rLeft = R().filter(x => !x.done && !x.off);
+  const cnt = g => all.filter(x => x.g === g).length;
+  const navs = [['all', '전체', all.length], ['task', '업무관리', T().length], ['lead', '팀장 지시', L().length + N().length],
+    ['routine', '매일·매주 점검', rLeft.length], ['done', '이번 달 완료', d.doneTasks.length], ['match', '같은 일 확인 (시험)', d.pairs.length, 'trial']];
+  $('nav').innerHTML = '<div class="logo">알리미' + (d.test ? ' <span class="badge">시험 모드</span>' : '') + '</div>' +
+    navs.map(n => '<button class="nv' + (n[3] ? ' ' + n[3] : '') + (FILTER === n[0] ? ' on' : '') + '" onclick="setFilter(\'' + n[0] + '\')"><span>' + n[1] + '</span><span class="c">' + n[2] + '</span></button>').join('') +
+    '<div class="gap"></div><div class="foot"><a href="' + esc(d.url) + '" target="_blank">시트 열기</a><br>마지막으로 읽은 시각<br>' + esc(d.now) + '<br>' + esc(d.version) + (d.noDate ? '<br>마감일 없는 업무 ' + d.noDate + '건' : '') + '</div>';
+  const todayN = cnt('over') + cnt('today') + rLeft.filter(x => x.every === '매일').length;
+  $('date').textContent = d.today;
+  $('headline').textContent = todayN ? '오늘 할 일 ' + todayN + '건 남았어요' : '오늘 급한 일은 없어요';
+  const tiles = [['over', '마감 지남', cnt('over'), '#A61B1B'], ['today', '오늘', cnt('today'), '#A33A0B'], ['week', '이번 주', cnt('week'), '#1F4FB5'], ['lead', '처리 전 지시', L().length, '#5B2DB3']];
+  $('tiles').innerHTML = tiles.map(t => '<button class="tile" onclick="tileGo(\'' + t[0] + '\')"><div class="l">' + t[1] + '</div><div class="n" style="color:' + (t[2] ? t[3] : '#98A2B3') + '">' + t[2] + '</div></button>').join('');
+  const listMode = LIST_F.indexOf(FILTER) >= 0;
+  const top = listMode ? sortX(base().filter(x => !x.notice))[0] : null;
+  if (!listMode) $('hero').innerHTML = '';
+  else if (top && (top.g === 'over' || top.g === 'today' || top.g === 'week')) {
+    const k = top.g === 'over' ? '마감 ' + (-top.dn) + '일 지남' : top.g === 'today' ? '오늘 마감' : top.due + ' 마감';
+    $('hero').innerHTML = '<div class="hero"><div style="min-width:0;flex:1 1 320px"><div class="k">지금 제일 급한 일 · ' + esc(k) + '</div>' +
+      '<div class="t">' + (top.strong ? '<span class="warn">⚠ </span>' : '') + esc(titleOf(top).slice(0, 80)) + '</div>' +
+      '<div class="s">' + esc(subText(top)) + (top.ext ? ' · 외부 기록' : '') + (top.shifted ? ' · 원래 마감 ' + esc(top.shifted) : '') + '</div></div>' +
+      '<div class="acts"><button class="btn b1" onclick="openItem(\'' + jsq(idOf(top)) + '\',true)">완료했어요</button>' +
+      '<button class="btn b2" onclick="openItem(\'' + jsq(idOf(top)) + '\')">자세히</button></div></div>';
+  } else $('hero').innerHTML = '<div class="hero calm"><div><div class="k">이번 주까지 급한 일 없음</div><div class="s">아래에서 이번 달 남은 일을 미리 볼 수 있어요.</div></div></div>';
+  if (listMode) {
+    const views = [['list', '목록'], ['kanban', '칸반'], ['cal', '달력'], ['table', '표']];
+    $('bar').innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div class="seg" role="group" aria-label="보기 방식">' +
+      views.map(v => '<button class="' + (VIEW === v[0] ? 'on' : '') + '" onclick="setView(\'' + v[0] + '\')">' + v[1] + '</button>').join('') + '</div>' +
+      (DAY ? '<span class="dayon">' + esc(md(DAY)) + ' 마감만 보는 중<button aria-label="날짜 선택 풀기" onclick="setDay(null)">✕</button></span>' : '') + '</div>' +
+      '<input class="search" id="q" aria-label="업무 찾기" placeholder="업무명으로 찾기" value="' + esc(Q) + '" oninput="Q=this.value;paint()">';
+  } else $('bar').innerHTML = '';
+  paint();
+  $('aside').innerHTML = miniCal() + routineBox();
+  renderModal();
+}
+
+function paint(){
+  let h = '';
+  if (LIST_F.indexOf(FILTER) >= 0) {
+    const xs = shown(), mixed = FILTER === 'all';
+    if (VIEW === 'kanban') h = kanban(xs);
+    else if (VIEW === 'cal') h = bigCal(xs);
+    else if (VIEW === 'table') h = table(xs);
+    else h = grouped(xs, mixed);
+    if (FILTER === 'all' && VIEW === 'list') h += '<div class="note">업무와 팀장 지시를 섞어서 마감 급한 순서로 보여 줍니다. 줄을 누르면 자세한 내용, 동그라미를 누르면 완료예요.</div>';
+    if (FILTER === 'task') h += '<div class="note">업무관리 시트에서 이번 달에 할 일과, 다음 달 마감이지만 준비를 시작해야 하는 일만 보여 줍니다.</div>';
+  } else if (FILTER === 'routine') h = routineFull();
+  else if (FILTER === 'done') h = doneList();
+  else h = matchView();
+  $('pane').innerHTML = h;
 }
 
 function row(x, mixed){
-  const isT = x.kind === 'task', id = x.kind + ':' + x.key, open = OPEN[id];
-  let due = x.due;
-  if (x.g === 'over') due = (-x.dn) + '일 지남';
-  else if (x.g === 'today') due = '오늘';
-  else if (x.g === 'none') due = x.age > 0 ? x.age + '일 전' : '오늘 받음';
-  let link = '';
-  const partner = x.link && find(isT ? 'lead' : 'task', x.link);
-  if (partner) link = '<span class="link" onclick="jump(event,\'' + (isT ? 'lead' : 'task') + '\',\'' + jsq(x.link) + '\')">🔗<span class="lt"> ' + (isT ? '팀장지시' : '업무관리') + '와 같은 일</span></span>';
-  else if (x.guess) link = '<span class="link guess" onclick="event.stopPropagation();show(\'match\')">🔗?<span class="lt"> 같은 일 확인</span></span>';
-  const title = isT ? (x.strong ? '<span class="warn">⚠ </span>' : '') + esc(x.name) : '"' + esc(x.text) + '"';
-  const doneLabel = isT ? '완료' : (x.notice ? '확인함' : '처리함');
-  const quick = '<button class="btn quick" onclick="event.stopPropagation();startMemo(\'' + jsq(id) + '\')">' + doneLabel + '</button>';
-  let more = '';
-  if (isT) {
-    more = (x.reason ? '<div class="reason">' + esc(x.reason) + '</div>' : '') +
-      (x.steps.length ? '<ul>' + x.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>' : '') +
-      '<div>마감 ' + esc(x.due) + (x.shifted ? ' (원래 ' + esc(x.shifted) + ', 휴일이라 앞당김)' : '') + (x.start ? ' · 알림 시작 ' + esc(x.start) : '') + '</div>' +
-      '<div>업무관리 시트 · ' + esc(x.tab) + ' 탭 · 마감 규칙: ' + esc(x.rule) + '</div>' +
-      ((x.boss || x.ext) ? '<div>' + [x.boss ? '센터장 필요' : '', x.ext ? '외부 기록' : ''].filter(String).join(' · ') + '</div>' : '');
+  const isT = x.kind === 'task', id = idOf(x);
+  return '<div class="row" data-id="' + esc(id) + '" onclick="openItem(\'' + jsq(id) + '\')">' +
+    '<button class="chk" aria-label="완료" onclick="event.stopPropagation();openItem(\'' + jsq(id) + '\',true)"></button>' +
+    '<div class="body"><div class="name' + (isT ? '' : ' q') + '">' + (x.strong ? '<span class="warn">⚠ </span>' : '') + esc(isT ? x.name : '"' + x.text + '"') + '</div>' +
+    '<div class="sub">' + esc(subText(x)) + '</div></div><div class="chips">' + chips(x, mixed) + '</div></div>';
+}
+function grouped(xs, mixed){
+  if (!xs.length) return '<div class="list"><div class="empty">' + (DAY || Q ? '조건에 맞는 일이 없습니다.' : '할 일이 없습니다.') + '</div></div>';
+  return G.map(g => {
+    const ys = xs.filter(x => x.g === g[0]);
+    if (!ys.length) return '';
+    return '<section><h2 class="g ' + g[0] + '">' + g[1] + '<small>' + ys.length + (g[2] ? ' · ' + g[2] : '') + '</small></h2><div class="list">' + ys.map(x => row(x, mixed)).join('') + '</div></section>';
+  }).join('');
+}
+function kanban(xs){
+  const cols = [['over', '마감 지남'], ['today', '오늘'], ['week', '이번 주'], ['month', '이번 달'], ['later', '나중 · 기한 없음']];
+  const of = c => xs.filter(x => c === 'later' ? (x.g === 'ahead' || x.g === 'none') : x.g === c);
+  const use = cols.filter(c => c[0] !== 'later' || of('later').length);
+  return '<div class="kb" style="--n:' + use.length + '">' + use.map(c => {
+    const ys = of(c[0]);
+    return '<div class="col"><h3 style="color:' + DUEC[c[0]] + '">' + c[1] + '<span>' + ys.length + '</span></h3>' +
+      (ys.length ? ys.map(x => '<div class="card" style="--edge:' + EDGE[x.g] + '" onclick="openItem(\'' + jsq(idOf(x)) + '\')">' +
+        '<div class="chips" style="flex-wrap:wrap">' + kindChip(x) + (x.ext ? '<span class="chip c-ext">외부 기록</span>' : '') + '</div>' +
+        '<div class="name">' + (x.strong ? '<span class="warn">⚠ </span>' : '') + esc(titleOf(x).slice(0, 70)) + '</div>' +
+        '<div class="ft"><span class="d" style="color:' + DUEC[x.g] + '">' + esc(dueText(x)) + '</span><button class="btn" style="min-height:34px;padding:0 12px" onclick="event.stopPropagation();openItem(\'' + jsq(idOf(x)) + '\',true)">완료</button></div></div>').join('')
+        : '<div class="empty" style="padding:10px">없음</div>') + '</div>';
+  }).join('') + '</div>';
+}
+function ymdOf(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function md(ymd){ const d = new Date(ymd + 'T00:00:00'); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')'; }
+function monthGrid(){
+  const t = new Date(DATA.todayYmd + 'T00:00:00'), y = t.getFullYear(), m = t.getMonth();
+  const first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, last = new Date(y, m + 1, 0).getDate();
+  const n = Math.ceil((lead + last) / 7) * 7, cells = [];
+  for (let i = 0; i < n; i++) { const d = new Date(y, m, 1 - lead + i); cells.push({d, ymd: ymdOf(d), out: d.getMonth() !== m}); }
+  return {y, m, cells};
+}
+function bigCal(xs){
+  const {y, m, cells} = monthGrid(), by = {};
+  xs.forEach(x => { if (x.dueYmd) (by[x.dueYmd] = by[x.dueYmd] || []).push(x); });
+  let h = '<h2 class="g">' + y + '년 ' + (m + 1) + '월</h2><div class="cal">' + ['월', '화', '수', '목', '금', '토', '일'].map(w => '<div class="h">' + w + '</div>').join('');
+  cells.forEach(c => {
+    const ev = by[c.ymd] || [];
+    h += '<div class="d' + (c.out ? ' out' : '') + (c.ymd === DATA.todayYmd ? ' tod' : '') + '"><button class="num" aria-label="' + esc(md(c.ymd)) + ' 일만 보기" onclick="setDay(\'' + c.ymd + '\')">' + c.d.getDate() + '</button>' +
+      ev.slice(0, 3).map(x => '<button class="ev ' + (x.g === 'over' ? 'over' : x.kind) + '" title="' + esc(titleOf(x)) + '" onclick="openItem(\'' + jsq(idOf(x)) + '\')">' + esc(titleOf(x).slice(0, 30)) + '</button>').join('') +
+      (ev.length > 3 ? '<button class="ev more" onclick="setDay(\'' + c.ymd + '\')">+' + (ev.length - 3) + '건 더</button>' : '') + '</div>';
+  });
+  h += '</div>';
+  const endY = cells[cells.length - 1].ymd, startY = cells[0].ymd;
+  const outside = xs.filter(x => x.dueYmd && (x.dueYmd > endY || x.dueYmd < startY));
+  const noDue = xs.filter(x => !x.dueYmd);
+  if (outside.length) h += '<h2 class="g">이 달력 밖 마감</h2><div class="list">' + outside.map(x => row(x, true)).join('') + '</div>';
+  if (noDue.length) h += '<h2 class="g">기한 없음</h2><div class="list">' + noDue.map(x => row(x, true)).join('') + '</div>';
+  return h;
+}
+function table(xs){
+  if (!xs.length) return '<div class="list"><div class="empty">조건에 맞는 일이 없습니다.</div></div>';
+  return '<div class="tw"><table class="t"><thead><tr><th scope="col" style="width:42%">업무</th><th scope="col" style="width:12%">구분</th><th scope="col" style="width:13%">마감</th>' +
+    '<th scope="col" style="width:12%">남은 날</th><th scope="col" style="width:10%">기록</th><th scope="col" style="width:11%">처리</th></tr></thead><tbody>' +
+    xs.map(x => { const id = jsq(idOf(x)), isT = x.kind === 'task';
+      return '<tr onclick="openItem(\'' + id + '\')"><td class="nm" title="' + esc(titleOf(x)) + '">' + (x.strong ? '<span class="warn">⚠ </span>' : '') + esc(titleOf(x)) + '</td>' +
+        '<td><span class="chip ' + (isT ? 'c-task">업무관리' : 'c-lead">' + (x.notice ? '공지' : '팀장 지시')) + '</span></td>' +
+        '<td>' + esc(x.dueYmd ? x.due : '없음') + '</td><td><span class="chip c-' + x.g + '">' + esc(x.dn == null ? dueText(x) : leftText(x)) + '</span></td>' +
+        '<td style="color:' + (x.ext ? 'var(--amb)' : 'var(--sub)') + '">' + (isT ? (x.ext ? '외부' : '내부') : '-') + '</td>' +
+        '<td><button class="btn" style="min-height:34px;padding:0 12px" onclick="event.stopPropagation();openItem(\'' + id + '\',true)">' + (isT ? '완료' : '처리함') + '</button></td></tr>'; }).join('') +
+    '</tbody></table></div>';
+}
+
+function miniCal(){
+  const {m, cells} = monthGrid(), all = T().concat(L()), by = {};
+  all.forEach(x => { if (x.dueYmd) (by[x.dueYmd] = by[x.dueYmd] || []).push(x); });
+  const dot = xs => !xs || !xs.length ? 'transparent' : xs.some(x => x.g === 'over') ? '#D92D20' : xs.some(x => x.g === 'today') ? '#E8590C' : xs.some(x => x.kind === 'lead') ? '#7C3AED' : '#2563EB';
+  return '<div class="box"><h2>' + (m + 1) + '월 마감 달력<small>날짜 누르면 그날 일만</small></h2><div class="mini">' +
+    ['월', '화', '수', '목', '금', '토', '일'].map(w => '<div class="w">' + w + '</div>').join('') +
+    cells.map(c => '<button class="' + (c.out ? 'out' : '') + (c.ymd === DATA.todayYmd ? ' tod' : '') + (c.ymd === DAY ? ' sel' : '') + '" aria-label="' + esc(md(c.ymd)) + (by[c.ymd] ? ' 마감 ' + by[c.ymd].length + '건' : '') + '" onclick="setDay(\'' + c.ymd + '\')">' +
+      c.d.getDate() + '<i style="background:' + (c.ymd === DATA.todayYmd && by[c.ymd] ? '#fff' : dot(by[c.ymd])) + '"></i></button>').join('') + '</div></div>';
+}
+function routineBox(){
+  const rs = R(), miss = rs.filter(x => x.missedPrev);
+  const day = rs.filter(x => x.every === '매일' && !x.off), week = rs.filter(x => x.every === '매주');
+  const item = x => '<div class="rt">' + (x.done ? '<button class="chk sq" style="background:var(--grn-bg);border-color:#146C43" aria-label="완료됨" disabled></button>'
+      : '<button class="chk sq" aria-label="' + esc(x.name) + ' 이상 없음" title="이상 없음" onclick="routineOk(this,\'' + jsq(x.key) + '\')"></button>') +
+    '<span class="nm' + (x.done ? ' dn' : '') + '" onclick="openItem(\'routine:' + jsq(x.key) + '\')">' + esc(x.name) + '</span>' +
+    (x.problem ? '<span class="chip c-prob" title="' + esc(x.problem) + '">문제</span>' : '<small>' + esc(x.every === '매일' ? (x.time || '매일') : (x.over ? x.due + ' 지남' : x.due)) + '</small>') + '</div>';
+  if (!rs.length) return '<div class="box"><h2>매일·매주 점검</h2><div class="note">등록된 점검이 없습니다.</div></div>';
+  return '<div class="box"><h2>매일·매주 점검<small>체크 = 이상 없음</small></h2>' +
+    miss.map(x => '<div class="miss">어제(' + esc(x.missedPrev) + ') 안 함: ' + esc(x.name) + '</div>').join('') +
+    (day.length ? day.map(item).join('') : '<div class="note">오늘은 쉬는 날입니다.</div>') + week.map(item).join('') + '</div>';
+}
+function routineFull(){
+  const rs = R(), day = rs.filter(x => x.every === '매일' && !x.off), week = rs.filter(x => x.every === '매주');
+  const sort = xs => xs.slice().sort((a, b) => (a.done - b.done) || (b.over - a.over));
+  const r = x => { const id = 'routine:' + x.key;
+    return '<div class="row' + (x.done ? ' done' : '') + '" onclick="openItem(\'' + jsq(id) + '\')">' +
+      (x.done ? '<button class="chk" disabled aria-label="완료됨"></button>' : '<button class="chk" aria-label="이상 없음" onclick="event.stopPropagation();routineOk(this,\'' + jsq(x.key) + '\')"></button>') +
+      '<div class="body"><div class="name">' + esc(x.name) + '</div><div class="sub">' + esc(x.tab + ' · ' + x.every + ' 점검') + '</div></div><div class="chips">' +
+      (x.problem ? '<span class="chip c-prob">문제: ' + esc(x.problem) + '</span>' : '') +
+      '<span class="chip ' + (x.done ? 'c-rt">완료' : x.over ? 'c-over">' + esc(x.due) + ' 지남' : 'c-today">' + esc(x.every === '매일' ? (x.time || '오늘') : x.due)) + '</span></div></div>'; };
+  const miss = rs.filter(x => x.missedPrev);
+  return (miss.length ? '<h2 class="g over">어제 안 한 점검</h2><div class="list">' + miss.map(x => '<div class="row" style="cursor:default"><div class="body"><div class="name">' + esc(x.name) + '</div></div><span class="chip c-over">' + esc(x.missedPrev) + '</span></div>').join('') + '</div>' : '') +
+    '<h2 class="g">오늘 (매일)</h2>' + (day.length ? '<div class="list">' + sort(day).map(r).join('') + '</div>' : '<div class="list"><div class="empty">오늘은 쉬는 날입니다.</div></div>') +
+    (week.length ? '<h2 class="g">이번 주 (매주)</h2><div class="list">' + sort(week).map(r).join('') + '</div>' : '') +
+    '<div class="note">동그라미 = 이상 없음. 문제가 있으면 줄을 눌러 한 줄 남기세요. 17시에 안 한 것만 알려 드리고, 놓치면 다음 날 아침에 알려 드립니다.</div>';
+}
+function doneList(){
+  const xs = DATA.doneTasks;
+  return xs.length ? '<div class="list">' + xs.map(t => '<div class="row done" style="cursor:default"><button class="chk" disabled aria-label="완료됨"></button><div class="body"><div class="name">' + esc(t.name) + '</div><div class="sub">' + esc(t.tab) + '</div></div><span class="chip c-none">' + esc(t.due) + ' 마감</span></div>').join('') + '</div>'
+    : '<div class="list"><div class="empty">이번 달에 완료한 업무가 아직 없습니다.</div></div>';
+}
+function matchView(){
+  const d = DATA;
+  const pair = p => { const hl = s => p.words.reduce((a, w) => a.split(esc(w)).join('<mark>' + esc(w) + '</mark>'), esc(s)), args = '\'' + jsq(p.t) + '\',\'' + jsq(p.l) + '\'';
+    return '<div class="pair"><div class="sides"><div class="side"><div class="k">업무관리 · ' + esc(p.tDue) + '</div>' + hl(p.tName) + '</div><div class="eq">⇄</div>' +
+      '<div class="side"><div class="k">팀장 지시 · ' + esc(p.lDue) + '</div>"' + hl(p.lText) + '"</div></div>' +
+      '<div class="why">같다고 본 이유: ' + p.words.map(w => '<mark>' + esc(w) + '</mark>').join(', ') + ' 단어가 양쪽에 있음' + (p.weak ? ' (근거 약함)' : '') + '</div>' +
+      '<div class="acts"><button class="btn ok" onclick="judge(this,' + args + ',\'맞음\')">맞음, 같은 일</button><button class="btn" onclick="judge(this,' + args + ',\'아님\')">아님</button></div></div>'; };
+  return '<div class="note" style="margin-bottom:10px">업무와 지시가 같은 일로 보이는 짝입니다. <b>맞음</b>을 누르면 연결되고, 한쪽을 처리하면 다른 쪽도 같이 완료됩니다. 시험 기능이라 써 보고 별로면 없앱니다.</div>' +
+    (d.pairs.length ? d.pairs.map(pair).join('') : '<div class="list"><div class="empty">같은 일로 보이는 짝이 없습니다.</div></div>') +
+    (d.linked.length ? '<h2 class="g">이미 연결된 짝</h2><div class="list">' + d.linked.map(p => '<div class="row" style="cursor:default"><div class="body"><div class="name">' + esc(p.tName) + ' ⇄ "' + esc(p.lText) + '"</div></div>' +
+      '<button class="btn" onclick="judge(this,\'' + jsq(p.t) + '\',\'' + jsq(p.l) + '\',\'끊음\')">연결 끊기</button></div>').join('') + '</div>' : '');
+}
+
+function openItem(id, focus){ MODAL = {id, focus: !!focus}; renderModal(); }
+function closeModal(){ MODAL = null; renderModal(); }
+function renderModal(){
+  const box = $('modal');
+  if (!MODAL) { box.innerHTML = ''; return; }
+  const i = MODAL.id.indexOf(':'), kind = MODAL.id.slice(0, i), key = MODAL.id.slice(i + 1), x = find(kind, key);
+  if (!x) { MODAL = null; box.innerHTML = ''; return; }
+  const id = jsq(MODAL.id);
+  let h = '';
+  if (kind === 'routine') {
+    h = '<div class="chips"><span class="chip c-rt">' + esc(x.every) + ' 점검</span>' + (x.done ? '<span class="chip c-rt">완료</span>' : '') + '</div><h3>' + esc(x.name) + '</h3>' +
+      (x.steps.length ? '<ol>' + x.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' : '') +
+      '<div class="meta">업무관리 시트 · ' + esc(x.tab) + ' 탭' + (x.every === '매주' ? ' · 이번 주 ' + esc(x.due) + '까지' : '') + (x.problem ? '<br>남긴 문제: ' + esc(x.problem) : '') + '</div>' +
+      (x.done ? '<div class="acts"><span class="sp"></span><button class="btn" onclick="closeModal()">닫기</button></div>' :
+      '<label for="memo">문제가 있으면 한 줄 (없으면 비워 두고 이상 없음)</label><input id="memo" placeholder="예: 기록 2건 누락, 내일 보완">' +
+      '<div class="acts"><button class="btn ok" onclick="routineOk(this,\'' + jsq(key) + '\')">이상 없음</button><button class="btn" onclick="save(this,\'' + id + '\')">문제 있음으로 저장</button><span class="sp"></span><button class="btn" onclick="closeModal()">취소</button></div>');
   } else {
-    more = '<div class="full">' + esc(x.text) + '</div>' +
-      '<div>받은 시각 ' + esc(x.got) + ' · ' + esc(x.room) + (x.follow ? ' · 답글 ' + x.follow + '개' : '') + ' · 상태: ' + esc(x.status) + '</div>';
+    const isT = kind === 'task', partner = x.link && find(isT ? 'lead' : 'task', x.link);
+    const extra = [x.boss ? '센터장 필요' : '', x.ext ? '외부 기록' : ''].filter(String);
+    h = '<div class="chips" style="flex-wrap:wrap">' + chips(x, true) + '</div><h3>' + (x.strong ? '<span class="warn">⚠ </span>' : '') + esc(isT ? x.name : (x.notice ? '공지 · 확인만' : '팀장 지시')) + '</h3>';
+    if (isT) h += (x.reason ? '<div class="reason">' + esc(x.reason) + '</div>' : '') +
+      (x.steps.length ? '<ol>' + x.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' : '') +
+      '<div class="meta">마감 ' + esc(x.due) + (x.shifted ? ' (원래 ' + esc(x.shifted) + ', 휴일이라 앞당김)' : '') + (x.start ? ' · 알림 시작 ' + esc(x.start) : '') + '<br>' +
+      '업무관리 시트 · ' + esc(x.tab) + ' 탭 · 마감 규칙: ' + esc(x.rule) + (extra.length ? '<br>' + extra.join(' · ') : '') + '</div>';
+    else h += '<div class="full">' + esc(x.text) + '</div><div class="meta">받은 시각 ' + esc(x.got) + ' · ' + esc(x.room) + (x.follow ? ' · 답글 ' + x.follow + '개' : '') + ' · 상태: ' + esc(x.status) + '</div>';
+    const doneLabel = isT ? '완료로 저장' : (x.notice ? '확인함으로 저장' : '처리함으로 저장');
+    h += '<label for="memo">어떻게 처리했는지 한 줄 (비워도 됨)</label><input id="memo" placeholder="예: 시스템 입력 완료" onkeydown="if(event.key===\'Enter\')save(this.closest(\'.modal\').querySelector(\'.btn.ok\'),\'' + id + '\')">' +
+      (partner ? '<div class="hint">🔗 연결된 ' + (isT ? '팀장 지시' : '업무') + '도 같이 완료됩니다.</div>' : '') +
+      '<div class="acts"><button class="btn ok" onclick="save(this,\'' + id + '\')">' + doneLabel + '</button>' +
+      (isT ? '' : '<button class="btn" onclick="notMine(this,\'' + jsq(key) + '\')">내 일 아님</button>') +
+      '<span class="sp"></span><button class="btn" onclick="closeModal()">닫기</button></div>';
   }
-  const memoBox = MEMO === id
-    ? '<div class="memo"><input id="memo" placeholder="어떻게 처리했는지 한 줄 (비워도 됨)" onkeydown="if(event.key===\'Enter\')save(this,\'' + jsq(id) + '\')">' +
-      '<button class="btn ok" onclick="save(this,\'' + jsq(id) + '\')">저장</button><button class="btn" onclick="MEMO=null;render()">취소</button>' +
-      (partner ? '<div class="hint">🔗 연결된 ' + (isT ? '팀장지시' : '업무') + '도 같이 완료됩니다.</div>' : '') + '</div>'
-    : '<div class="acts"><button class="btn" onclick="startMemo(\'' + jsq(id) + '\')">' + doneLabel + '</button>' +
-      (isT ? '' : '<button class="btn" onclick="notMine(this,\'' + jsq(x.key) + '\')">내 일 아님</button>') + '</div>';
-  return '<div class="row' + (open || MEMO === id ? ' open' : '') + '" data-id="' + esc(id) + '"><div class="line" onclick="toggle(\'' + jsq(id) + '\')">' +
-    '<span class="due ' + x.g + '">' + esc(due) + '</span>' +
-    (mixed ? '<span class="src ' + (isT ? 't' : 'l') + '">' + (isT ? '업무' : '지시') + '</span>' : '') +
-    '<span class="what' + (isT ? '' : ' q') + '">' + title + '</span>' + link + (MEMO === id ? '' : quick) +
-    '</div><div class="more">' + more + memoBox + '</div></div>';
+  box.innerHTML = '<div class="mbg" onclick="closeModal()"><div class="modal" role="dialog" aria-modal="true" onclick="event.stopPropagation()">' + h + '</div></div>';
+  if (MODAL.focus && $('memo')) $('memo').focus();
 }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && MODAL) closeModal(); });
 
-function routineRow(x){
-  const id = 'routine:' + x.key;
-  const badge = x.done ? '완료' : x.every === '매일' ? (x.time ? x.time : '오늘') : x.over ? x.due + ' 지남' : x.due;
-  const cls = x.done ? 'none' : x.over ? 'over' : x.every === '매일' ? 'week' : 'month';
-  const acts = x.done ? '' : MEMO === id ? '' :
-    '<button class="btn ok quick" onclick="event.stopPropagation();routineOk(this,\'' + jsq(x.key) + '\')">이상 없음</button>';
-  const memoBox = MEMO === id
-    ? '<div class="memo"><input id="memo" placeholder="어떤 문제가 있는지 한 줄" onkeydown="if(event.key===\'Enter\')save(this,\'' + jsq(id) + '\')">' +
-      '<button class="btn ok" onclick="save(this,\'' + jsq(id) + '\')">저장</button><button class="btn" onclick="MEMO=null;render()">취소</button></div>'
-    : (x.done ? '' : '<div class="acts"><button class="btn ok" onclick="routineOk(this,\'' + jsq(x.key) + '\')">이상 없음</button><button class="btn" onclick="startMemo(\'' + jsq(id) + '\')">문제 있음</button></div>');
-  return '<div class="row' + (x.done ? ' done' : '') + (OPEN[id] || MEMO === id ? ' open' : '') + '" data-id="' + esc(id) + '"><div class="line" onclick="toggle(\'' + jsq(id) + '\')">' +
-    '<span class="due ' + cls + '">' + esc(badge) + '</span>' +
-    '<span class="what">' + (x.done ? '✓ ' : '') + esc(x.name) + '</span>' +
-    (x.problem ? '<span class="prob">문제: ' + esc(x.problem) + '</span>' : '') + acts +
-    '</div><div class="more">' + (x.steps.length ? '<ul>' + x.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '') +
-    '<div>업무관리 시트 · ' + esc(x.tab) + ' 탭 · ' + esc(x.every) + ' 점검</div>' + memoBox + '</div></div>';
+function setFilter(f){ FILTER = f; MODAL = null; if (LIST_F.indexOf(f) < 0) DAY = null; render(); window.scrollTo(0, 0); }
+function setView(v){ VIEW = v; render(); }
+function setDay(ymd){ DAY = !ymd || DAY === ymd ? null : ymd; if (LIST_F.indexOf(FILTER) < 0) FILTER = 'all'; if (DAY && VIEW === 'cal') VIEW = 'list'; render(); }
+function tileGo(g){
+  FILTER = g === 'lead' ? 'lead' : 'all'; VIEW = 'list'; DAY = null; render();
+  if (g !== 'lead') { const s = document.querySelector('h2.g.' + g); if (s) s.scrollIntoView({behavior: 'smooth', block: 'start'}); }
 }
-function routineOk(btn, key){
-  btn.disabled = true; btn.textContent = '저장 중…';
-  google.script.run
-    .withSuccessHandler(() => { const x = (DATA.routines || []).find(r => r.key === key); if (x) { x.done = true; x.problem = ''; } render(); })
-    .withFailureHandler(e => { alert('저장하지 못했습니다: ' + e.message); btn.disabled = false; btn.textContent = '이상 없음'; })
-    .call('markRoutine', [key, true, '']);
-}
-
-function pair(p){
-  const hl = s => p.words.reduce((a, w) => a.split(esc(w)).join('<mark>' + esc(w) + '</mark>'), esc(s));
-  const args = '\'' + jsq(p.t) + '\',\'' + jsq(p.l) + '\'';
-  return '<div class="pair"><div class="sides">' +
-    '<div class="side"><div class="k">업무관리 · ' + esc(p.tDue) + '</div>' + hl(p.tName) + '</div><div class="eq">⇄</div>' +
-    '<div class="side"><div class="k">팀장지시 · ' + esc(p.lDue) + '</div>"' + hl(p.lText) + '"</div></div>' +
-    '<div class="why">같다고 본 이유: ' + p.words.map(w => '<mark>' + esc(w) + '</mark>').join(', ') + ' 단어가 양쪽에 있음' + (p.weak ? ' (근거 약함)' : '') + '</div>' +
-    '<div class="acts"><button class="btn ok" onclick="judge(this,' + args + ',\'맞음\')">맞음, 같은 일</button>' +
-    '<button class="btn" onclick="judge(this,' + args + ',\'아님\')">아님</button></div></div>';
-}
-
-function show(t){ TAB = t; MEMO = null; render(); window.scrollTo(0, 0); }
-function toggle(id){ OPEN[id] = !OPEN[id]; render(); }
-function startMemo(id){ MEMO = id; OPEN[id] = true; render(); }
 function jump(e, kind, key){
-  e.stopPropagation(); TAB = kind; OPEN[kind + ':' + key] = true; render();
+  e.stopPropagation(); FILTER = kind; VIEW = 'list'; DAY = null; Q = ''; MODAL = null; render();
   const r = document.querySelector('.row[data-id="' + CSS.escape(kind + ':' + key) + '"]');
-  if (r) { r.scrollIntoView({behavior:'smooth', block:'center'}); r.classList.add('flash'); }
+  if (r) { r.scrollIntoView({behavior: 'smooth', block: 'center'}); r.classList.add('flash'); }
 }
 
 function removeLocal(kind, key){
@@ -279,30 +471,37 @@ function removeLocal(kind, key){
 }
 function save(btn, id){
   const i = id.indexOf(':'), kind = id.slice(0, i), key = id.slice(i + 1);
-  const memo = (document.getElementById('memo') || {}).value || '';
+  const memo = (($('memo') || {}).value || '').trim();
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = '저장 중…';
+  const fail = e => { alert('저장하지 못했습니다: ' + e.message); btn.disabled = false; btn.textContent = label; };
   if (kind === 'routine') {
-    btn.disabled = true; btn.textContent = '저장 중…';
     google.script.run
-      .withSuccessHandler(() => { const r = DATA.routines.find(r => r.key === key); if (r) r.problem = memo.trim() || '문제 있음'; MEMO = null; render(); })
-      .withFailureHandler(e => { alert('저장하지 못했습니다: ' + e.message); btn.disabled = false; btn.textContent = '저장'; })
-      .call('markRoutine', [key, false, memo.trim()]);
+      .withSuccessHandler(() => { const r = find('routine', key); if (r) r.problem = memo || '문제 있음'; MODAL = null; render(); })
+      .withFailureHandler(fail).call('markRoutine', [key, false, memo]);
     return;
   }
   const x = find(kind, key);
-  btn.disabled = true; btn.textContent = '저장 중…';
-  const fail = e => { alert('저장하지 못했습니다: ' + e.message); btn.disabled = false; btn.textContent = '저장'; };
   const ok = () => {
+    if (kind === 'task' && x) DATA.doneTasks.push(x);
     removeLocal(kind, key);
     if (x && x.link) removeLocal(kind === 'task' ? 'lead' : 'task', x.link);
-    MEMO = null; render(); load(false, true);
+    MODAL = null; render(); load(false, true);
   };
   const run = google.script.run.withSuccessHandler(ok).withFailureHandler(fail);
-  if (kind === 'task') run.markTask(key, memo.trim()); else run.markLead(key, 'done', memo.trim());
+  if (kind === 'task') run.markTask(key, memo); else run.markLead(key, 'done', memo);
+}
+function routineOk(btn, key){
+  btn.disabled = true;
+  google.script.run
+    .withSuccessHandler(() => { const x = find('routine', key); if (x) { x.done = true; x.problem = ''; } MODAL = null; render(); })
+    .withFailureHandler(e => { alert('저장하지 못했습니다: ' + e.message); btn.disabled = false; })
+    .call('markRoutine', [key, true, '']);
 }
 function notMine(btn, key){
   btn.disabled = true; btn.textContent = '저장 중…';
   google.script.run
-    .withSuccessHandler(() => { removeLocal('lead', key); render(); })
+    .withSuccessHandler(() => { removeLocal('lead', key); MODAL = null; render(); })
     .withFailureHandler(e => { alert('저장하지 못했습니다: ' + e.message); btn.disabled = false; btn.textContent = '내 일 아님'; })
     .markLead(key, 'notmine', '');
 }
