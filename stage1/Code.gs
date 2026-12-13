@@ -7,10 +7,10 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '2단계 v2.4 (통합 화면)';
+const VERSION = '2단계 v2.5 (4칸 분류)';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
-  TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그', LINK: '같은일'
+  TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그', LINK: '같은일', IMP: '중요도'
 };
 const STATUS = ['준비 전', '자료 대기', '확인 필요', '증빙 확인 완료', '해당 없음'];
 const DONE = ['증빙 확인 완료', '해당 없음'];
@@ -768,7 +768,7 @@ function getBoardData(refresh) {
     } else g = 'none';
     leads.push({
       kind: 'lead', key: r['키'], g: g, due: due, dueYmd: dueS, dn: dn, age: age,
-      notice: r['분류'] === '확인 필요', got: String(r['받은 시각']), room: r['채팅방'],
+      notice: r['분류'] === '확인 필요', asap: r['마감'] === '즉시', got: String(r['받은 시각']), room: r['채팅방'],
       text: String(r['원문']).replace(/\s+/g, ' ').slice(0, 300), status: r['상태'] || '준비 전',
       follow: String(r['후속']).split('\n').filter(String).length
     });
@@ -791,6 +791,10 @@ function getBoardData(refresh) {
   const linked = links.yes.map(function (p) {
     return { t: p.t, l: p.l, tName: p.tName, lText: p.lText, open: !!(tByKey[p.t] || lByKey[p.l]) };
   }).filter(function (p) { return p.open; });
+
+  const imps = loadImportance();
+  tasks.forEach(function (t) { classify_(t, imps); });
+  leads.forEach(function (l) { classify_(l, imps); });
 
   return {
     now: stamp(new Date()), today: fmt(today), todayYmd: todayS, version: VERSION,
@@ -850,6 +854,46 @@ function loadLinks() {
     else res.no[k] = true;
   });
   return res;
+}
+
+// ── 시급·중요 4칸 분류 ──
+const IMP_H = ['항목', '중요', '시각', '이름'];
+const IMP_MONEY = /청구|가산|감액|환수|본인부담|인건비|급여정산|4대보험|연말정산|예산|결산|신고|지출|세무|희망이음/;
+const IMP_RISK = /평가|법정|의무|공단|시군구|안전|계약|보수교육|위험도|위헙도/;
+const IMP_MUST = /필수|반드시|꼭|중요|엄수|누락|미제출|지적/;
+
+/** 내가 직접 정한 중요도 {kind:key: 'Y'|'N'} (마지막 지정이 우선, 빈 값은 자동으로 되돌림) */
+function loadImportance() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(TAB.IMP), out = {};
+  if (!sh) return out;
+  readTable(sh).rows.forEach(function (r) { out[r['항목']] = String(r['중요'] || ''); });
+  return out;
+}
+
+/** 보드 버튼: 중요도 직접 지정. v = 'Y'(중요) | 'N'(덜 중요) | ''(자동으로) */
+function setImportance(id, v, name) {
+  if (['Y', 'N', ''].indexOf(v) < 0) throw new Error('알 수 없는 값');
+  ensureSheet(TAB.IMP, IMP_H).appendRow([id, v, stamp(new Date()), String(name || '').slice(0, 60)]);
+  return true;
+}
+
+/** 시급: 마감 7일 이내(지난 것 포함), 기한 없는 지시는 '즉시'일 때. 중요: 돈·청구(2점), 평가·법정(1), 외부 기록(1), 센터장 필요(1), 팀장 지시(1), '필수' 같은 말(1) → 2점 이상 */
+function classify_(x, imps) {
+  const id = x.kind + ':' + x.key;
+  let score = 0, why = [];
+  if (x.kind === 'lead' && x.notice) { x.imp = false; x.urg = false; x.q = 4; x.impWhy = '공지·확인만'; x.impSet = ''; return; }
+  const text = x.kind === 'task' ? x.name + ' ' + (x.steps || []).join(' ') : x.text;
+  if (IMP_MONEY.test(text)) { score += 2; why.push('돈·청구 관련'); }
+  if (IMP_RISK.test(text)) { score += 1; why.push('평가·법정 관련'); }
+  if (x.kind === 'task' && x.ext) { score += 1; why.push('외부 기록'); }
+  if (x.kind === 'task' && x.boss) { score += 1; why.push('센터장 필요'); }
+  if (x.kind === 'lead') { score += 1; why.push('팀장 지시'); }
+  if (x.kind === 'lead' && IMP_MUST.test(text)) { score += 1; why.push('강조하는 말'); }
+  x.impSet = imps[id] || '';
+  x.imp = x.impSet ? x.impSet === 'Y' : score >= 2;
+  x.impWhy = x.impSet ? '내가 직접 정함' : (why.join(' · ') || '해당 없음');
+  x.urg = x.dn != null ? x.dn <= 7 : !!x.asap;
+  x.q = x.imp && x.urg ? 1 : x.imp ? 2 : x.urg ? 3 : 4;
 }
 
 /** 보드 버튼: 같은 일 판정 (맞음 / 아님 / 끊음) */

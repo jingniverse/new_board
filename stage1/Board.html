@@ -95,6 +95,19 @@
   .ev{font-size:12px;line-height:1.35;padding:2px 6px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border:0;text-align:left}
   .ev.task{background:var(--blue-bg);color:var(--blue)} .ev.lead{background:var(--vio-bg);color:var(--vio)} .ev.over{background:var(--red-bg);color:var(--red)}
   .ev.more{background:none;color:var(--sub)}
+  .mx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .qb{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:5px solid var(--qc);min-width:0}
+  .qb h3{margin:0;font-size:16px;color:var(--qt)} .qb .how{font-size:13px;color:var(--sub);margin:2px 0 8px}
+  .qb .cnt{font-size:13px;font-weight:500;color:var(--sub);margin-left:4px}
+  .qb .items{max-height:380px;overflow-y:auto}
+  .mr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line2);cursor:pointer}
+  .mr:first-child{border-top:0} .mr:hover{background:#F7F9FC}
+  .mr .name{font-size:15px;flex:1;min-width:0}
+  .mxbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--vio-bg);border-radius:12px;padding:10px 14px;font-size:14px;color:var(--vio)}
+  .imp{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px}
+  .imp b{margin-right:4px} .imp .why{color:var(--sub);font-size:13px;flex-basis:100%}
+  .imp .btn{min-height:34px;padding:0 12px} .imp .btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .modal textarea{width:100%;min-height:220px;border:1px solid #D0D5DD;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.6}
   .tw{overflow-x:auto}
   table.t{width:100%;min-width:720px;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
   .t th,.t td{padding:11px 14px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle;font-size:14px}
@@ -157,6 +170,7 @@
     .name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
     .row .chips .c-task,.row .chips .c-lead,.row .chips .c-ext{display:none}
     .search{width:100%}
+    .mx{grid-template-columns:1fr}
     .pair .sides{grid-template-columns:1fr} .pair .eq{transform:rotate(90deg)}
     aside{padding:0 12px 20px}
   }
@@ -181,6 +195,8 @@
 
 <script>
 let DATA = null, FILTER = 'all', VIEW = 'list', DAY = null, Q = '', MODAL = null;
+try { VIEW = localStorage.getItem('alimiView') || 'matrix'; } catch (e) {}
+const QD = {1: ['① 시급 + 중요', '바로 처리하기. 보고가 필요하면 보고까지', '#D92D20', '#A61B1B'], 2: ['② 중요 · 덜 시급', '팀장님께 순서 확인 후 진행', '#7C3AED', '#5B2DB3'], 3: ['③ 시급 · 덜 중요', '팀장님께 순서 확인 후 진행', '#E8590C', '#A33A0B'], 4: ['④ 둘 다 아님', '여유 있을 때 · 공지는 읽기만', '#98A2B3', '#3B4352']};
 const G = [['over', '마감 지남'], ['today', '오늘'], ['week', '이번 주'], ['month', '이번 달'], ['ahead', '미리 준비', '다음 달 이후 마감 · 준비 시작됨'], ['none', '기한 없음']];
 const GI = {}; G.forEach((g, i) => GI[g[0]] = i);
 const EDGE = {over: '#D92D20', today: '#E8590C', week: '#2563EB', month: '#98A2B3', ahead: '#146C43', none: '#98A2B3'};
@@ -253,18 +269,19 @@ function render(){
   const tiles = [['over', '마감 지남', cnt('over'), '#A61B1B'], ['today', '오늘', cnt('today'), '#A33A0B'], ['week', '이번 주', cnt('week'), '#1F4FB5'], ['lead', '처리 전 지시', L().length, '#5B2DB3']];
   $('tiles').innerHTML = tiles.map(t => '<button class="tile" onclick="tileGo(\'' + t[0] + '\')"><div class="l">' + t[1] + '</div><div class="n" style="color:' + (t[2] ? t[3] : '#98A2B3') + '">' + t[2] + '</div></button>').join('');
   const listMode = LIST_F.indexOf(FILTER) >= 0;
-  const top = listMode ? sortX(base().filter(x => !x.notice))[0] : null;
+  const cand = listMode ? sortX(base().filter(x => !x.notice)) : [];
+  const top = cand.find(x => x.q === 1 && (x.g === 'over' || x.g === 'today' || x.g === 'week')) || cand[0];
   if (!listMode) $('hero').innerHTML = '';
   else if (top && (top.g === 'over' || top.g === 'today' || top.g === 'week')) {
     const k = top.g === 'over' ? '마감 ' + (-top.dn) + '일 지남' : top.g === 'today' ? '오늘 마감' : top.due + ' 마감';
-    $('hero').innerHTML = '<div class="hero"><div style="min-width:0;flex:1 1 320px"><div class="k">지금 제일 급한 일 · ' + esc(k) + '</div>' +
+    $('hero').innerHTML = '<div class="hero"><div style="min-width:0;flex:1 1 320px"><div class="k">' + (top.q === 1 ? '지금 제일 급하고 중요한 일' : '지금 제일 급한 일') + ' · ' + esc(k) + '</div>' +
       '<div class="t">' + (top.strong ? '<span class="warn">⚠ </span>' : '') + esc(titleOf(top).slice(0, 80)) + '</div>' +
       '<div class="s">' + esc(subText(top)) + (top.ext ? ' · 외부 기록' : '') + (top.shifted ? ' · 원래 마감 ' + esc(top.shifted) : '') + '</div></div>' +
       '<div class="acts"><button class="btn b1" onclick="openItem(\'' + jsq(idOf(top)) + '\',true)">완료했어요</button>' +
       '<button class="btn b2" onclick="openItem(\'' + jsq(idOf(top)) + '\')">자세히</button></div></div>';
   } else $('hero').innerHTML = '<div class="hero calm"><div><div class="k">이번 주까지 급한 일 없음</div><div class="s">아래에서 이번 달 남은 일을 미리 볼 수 있어요.</div></div></div>';
   if (listMode) {
-    const views = [['list', '목록'], ['kanban', '칸반'], ['cal', '달력'], ['table', '표']];
+    const views = [['list', '목록'], ['matrix', '4칸 분류'], ['kanban', '칸반'], ['cal', '달력'], ['table', '표']];
     $('bar').innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div class="seg" role="group" aria-label="보기 방식">' +
       views.map(v => '<button class="' + (VIEW === v[0] ? 'on' : '') + '" onclick="setView(\'' + v[0] + '\')">' + v[1] + '</button>').join('') + '</div>' +
       (DAY ? '<span class="dayon">' + esc(md(DAY)) + ' 마감만 보는 중<button aria-label="날짜 선택 풀기" onclick="setDay(null)">✕</button></span>' : '') + '</div>' +
@@ -279,7 +296,8 @@ function paint(){
   let h = '';
   if (LIST_F.indexOf(FILTER) >= 0) {
     const xs = shown(), mixed = FILTER === 'all';
-    if (VIEW === 'kanban') h = kanban(xs);
+    if (VIEW === 'matrix') h = matrix(xs);
+    else if (VIEW === 'kanban') h = kanban(xs);
     else if (VIEW === 'cal') h = bigCal(xs);
     else if (VIEW === 'table') h = table(xs);
     else h = grouped(xs, mixed);
@@ -320,6 +338,43 @@ function kanban(xs){
         : '<div class="empty" style="padding:10px">없음</div>') + '</div>';
   }).join('') + '</div>';
 }
+function matrix(xs){
+  const by = {1: [], 2: [], 3: [], 4: []};
+  xs.forEach(x => by[x.q || 4].push(x));
+  const confirmN = by[2].length + by[3].length;
+  const box = q => '<div class="qb" style="--qc:' + QD[q][2] + ';--qt:' + QD[q][3] + '"><h3>' + QD[q][0] + '<span class="cnt">' + by[q].length + '건</span></h3><div class="how">' + QD[q][1] + '</div><div class="items">' +
+    (by[q].length ? by[q].map(x => '<div class="mr" onclick="openItem(\'' + jsq(idOf(x)) + '\')"><button class="chk" aria-label="완료" onclick="event.stopPropagation();openItem(\'' + jsq(idOf(x)) + '\',true)"></button>' +
+      '<div class="name' + (x.kind === 'task' ? '' : ' q') + '">' + (x.strong ? '<span class="warn">⚠ </span>' : '') + esc(x.kind === 'task' ? x.name : '"' + x.text + '"') + '</div>' + kindChip(x) + '<span class="chip c-' + x.g + '">' + esc(dueText(x)) + '</span></div>').join('')
+      : '<div class="empty" style="padding:10px">없음</div>') + '</div></div>';
+  return (confirmN ? '<div class="mxbar"><span>②·③에 ' + confirmN + '건 있어요. 팀장님께 어떤 것부터 할지 확인받으세요.</span><button class="btn" onclick="askBoss()">확인 요청 문구 만들기</button></div>' : '') +
+    '<div class="mx" style="margin-top:12px">' + [1, 2, 3, 4].map(box).join('') + '</div>' +
+    '<div class="note">시급 = 마감 7일 이내(지난 것 포함), 기한 없는 지시는 \'즉시\'일 때. 중요 = 돈·청구, 평가·법정, 외부 기록, 센터장 필요, 팀장 지시, \'필수\' 같은 말을 점수로 따져서 정함. 틀리면 항목을 눌러 <b>중요함 / 덜 중요</b>로 바꾸세요.</div>';
+}
+function askBoss(){
+  const xs = sortX(base().filter(x => x.q === 3)), ys = sortX(base().filter(x => x.q === 2));
+  let n = 0;
+  const line = x => (++n) + '. ' + (x.kind === 'task' ? x.name : '"' + x.text.slice(0, 40) + (x.text.length > 40 ? '…' : '') + '" (지시)') + (x.dueYmd ? ' (마감 ' + x.due + ')' : x.asap ? ' (즉시)' : '');
+  const text = '팀장님, 업무 순서 확인 부탁드립니다.\n\n' +
+    (xs.length ? '[시급하지만 덜 중요한 일]\n' + xs.map(line).join('\n') + '\n\n' : '') +
+    (ys.length ? '[중요하지만 덜 시급한 일]\n' + ys.map(line).join('\n') + '\n\n' : '') +
+    '어떤 것부터 처리하면 될까요?';
+  MODAL = {ask: text}; renderModal();
+}
+function copyAsk(btn){
+  const ta = $('askText'); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  if (!ok && navigator.clipboard) { navigator.clipboard.writeText(ta.value).then(() => { btn.textContent = '복사됨'; }); return; }
+  btn.textContent = ok ? '복사됨' : '직접 선택해서 복사하세요';
+}
+function setImp(id, v){
+  const i = id.indexOf(':'), x = find(id.slice(0, i), id.slice(i + 1));
+  if (!x) return;
+  google.script.run
+    .withSuccessHandler(() => { x.impSet = v; if (v) x.imp = v === 'Y'; else { load(false, true); } x.impWhy = v ? '내가 직접 정함' : x.impWhy; x.q = x.imp && x.urg ? 1 : x.imp ? 2 : x.urg ? 3 : 4; render(); })
+    .withFailureHandler(e => alert('저장하지 못했습니다: ' + e.message))
+    .call('setImportance', [id, v, x.kind === 'task' ? x.name : x.text]);
+}
+
 function ymdOf(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function md(ymd){ const d = new Date(ymd + 'T00:00:00'); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')'; }
 function monthGrid(){
@@ -419,6 +474,13 @@ function closeModal(){ MODAL = null; renderModal(); }
 function renderModal(){
   const box = $('modal');
   if (!MODAL) { box.innerHTML = ''; return; }
+  if (MODAL.ask) {
+    box.innerHTML = '<div class="mbg" onclick="closeModal()"><div class="modal" role="dialog" aria-modal="true" onclick="event.stopPropagation()">' +
+      '<h3>팀장님께 보낼 확인 요청</h3><div class="meta">고쳐도 돼요. 복사해서 채팅에 붙여 넣으세요. 자동으로 보내지는 않아요.</div>' +
+      '<label for="askText">문구</label><textarea id="askText">' + esc(MODAL.ask) + '</textarea>' +
+      '<div class="acts"><button class="btn ok" onclick="copyAsk(this)">복사</button><span class="sp"></span><button class="btn" onclick="closeModal()">닫기</button></div></div></div>';
+    return;
+  }
   const i = MODAL.id.indexOf(':'), kind = MODAL.id.slice(0, i), key = MODAL.id.slice(i + 1), x = find(kind, key);
   if (!x) { MODAL = null; box.innerHTML = ''; return; }
   const id = jsq(MODAL.id);
@@ -439,6 +501,14 @@ function renderModal(){
       '<div class="meta">마감 ' + esc(x.due) + (x.shifted ? ' (원래 ' + esc(x.shifted) + ', 휴일이라 앞당김)' : '') + (x.start ? ' · 알림 시작 ' + esc(x.start) : '') + '<br>' +
       '업무관리 시트 · ' + esc(x.tab) + ' 탭 · 마감 규칙: ' + esc(x.rule) + (extra.length ? '<br>' + extra.join(' · ') : '') + '</div>';
     else h += '<div class="full">' + esc(x.text) + '</div><div class="meta">받은 시각 ' + esc(x.got) + ' · ' + esc(x.room) + (x.follow ? ' · 답글 ' + x.follow + '개' : '') + ' · 상태: ' + esc(x.status) + '</div>';
+    if (!x.notice && x.q) {
+      const iid = jsq(MODAL.id);
+      h += '<div class="imp"><b style="color:' + QD[x.q][3] + '">' + QD[x.q][0] + '</b><span>' + QD[x.q][1] + '</span>' +
+        '<span class="why">중요도: ' + (x.imp ? '중요' : '덜 중요') + ' (' + esc(x.impWhy || '') + ') · 시급: ' + (x.urg ? '예' : '아니오') + '</span>' +
+        '<button class="btn' + (x.impSet === 'Y' ? ' on' : '') + '" onclick="setImp(\'' + iid + '\',\'Y\')">중요함</button>' +
+        '<button class="btn' + (x.impSet === 'N' ? ' on' : '') + '" onclick="setImp(\'' + iid + '\',\'N\')">덜 중요</button>' +
+        (x.impSet ? '<button class="btn" onclick="setImp(\'' + iid + '\',\'\')">자동으로</button>' : '') + '</div>';
+    }
     const doneLabel = isT ? '완료로 저장' : (x.notice ? '확인함으로 저장' : '처리함으로 저장');
     h += '<label for="memo">어떻게 처리했는지 한 줄 (비워도 됨)</label><input id="memo" placeholder="예: 시스템 입력 완료" onkeydown="if(event.key===\'Enter\')save(this.closest(\'.modal\').querySelector(\'.btn.ok\'),\'' + id + '\')">' +
       (partner ? '<div class="hint">🔗 연결된 ' + (isT ? '팀장 지시' : '업무') + '도 같이 완료됩니다.</div>' : '') +
@@ -452,7 +522,7 @@ function renderModal(){
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && MODAL) closeModal(); });
 
 function setFilter(f){ FILTER = f; MODAL = null; if (LIST_F.indexOf(f) < 0) DAY = null; render(); window.scrollTo(0, 0); }
-function setView(v){ VIEW = v; render(); }
+function setView(v){ VIEW = v; try { localStorage.setItem('alimiView', v); } catch (e) {} render(); }
 function setDay(ymd){ DAY = !ymd || DAY === ymd ? null : ymd; if (LIST_F.indexOf(FILTER) < 0) FILTER = 'all'; if (DAY && VIEW === 'cal') VIEW = 'list'; render(); }
 function tileGo(g){
   FILTER = g === 'lead' ? 'lead' : 'all'; VIEW = 'list'; DAY = null; render();
