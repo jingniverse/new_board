@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '2단계 v2.2';
+const VERSION = '2단계 v2.3';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그', LINK: '같은일'
@@ -678,19 +678,13 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-/** 시트 메뉴: 현황판 열기 (웹 앱 주소로 바로 가는 창) */
+/** 시트 메뉴: 현황판 열기 — 시트 안에서 큰 창으로 바로 엶 (웹 주소 문제와 상관없이 PC에서 동작) */
 function openBoard() {
   const url = ScriptApp.getService().getUrl();
-  const ui = SpreadsheetApp.getUi();
-  if (!url) { ui.alert('현황판이 아직 배포되지 않았습니다. Apps Script에서 배포 → 새 배포 → 웹 앱으로 먼저 배포해 주세요.'); return; }
-  saveBoardUrl_(url);
-  const html = HtmlService.createHtmlOutput(
-    '<div style="font:15px sans-serif;padding:8px">' +
-    '<a href="' + url + '" target="_blank" onclick="setTimeout(function(){google.script.host.close()},300)" ' +
-    'style="display:inline-block;background:#1d2330;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">현황판 새 탭으로 열기</a>' +
-    '<p style="color:#6b7485;font-size:13px">열린 화면을 즐겨찾기 해 두면 다음부터 바로 열 수 있습니다.</p></div>'
-  ).setWidth(360).setHeight(140);
-  ui.showModalDialog(html, '알리미 현황판');
+  if (url) saveBoardUrl_(url);
+  const html = (typeof boardHtml_ === 'function' ? HtmlService.createHtmlOutput(boardHtml_()) : HtmlService.createHtmlOutputFromFile('Board'))
+    .setWidth(1200).setHeight(820);
+  SpreadsheetApp.getUi().showModalDialog(html, '알리미 현황판');
 }
 
 /** 현황판 주소를 설정 탭에 적어 둠 (Claude가 링크를 바로 안내할 수 있게) */
