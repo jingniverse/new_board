@@ -7,7 +7,7 @@
  */
 
 // ───────────────────────── 기본값 ─────────────────────────
-const VERSION = '2단계 v2.0';
+const VERSION = '2단계 v2.1';
 const TAB = {
   SET: '설정', TASK: '업무목록', LEAD: '팀장지시', REC: '기록',
   TEST: '시험결과', PROBE: '구조확인', SENDER: '보낸사람확인', HOL: '휴일', LOG: '로그', LINK: '같은일'
@@ -181,20 +181,42 @@ function fetchTasks() {
   const want = splitList(cfg('읽을 탭'));
   const use = want.length ? titles.filter(function (t) { return want.indexOf(t) >= 0; }) : titles;
   const res = Sheets.Spreadsheets.Values.batchGet(id, { ranges: use.map(function (t) { return quoteTab(t) + '!B:E'; }) });
+  const merges = mergedB(id, use, res.valueRanges);
   let tasks = [];
-  res.valueRanges.forEach(function (vr, i) { tasks = tasks.concat(groupRows(use[i], vr.values || [])); });
+  res.valueRanges.forEach(function (vr, i) { tasks = tasks.concat(groupRows(use[i], vr.values || [], merges[use[i]])); });
   writeTasks(tasks);
   PropertiesService.getScriptProperties().setProperty('lastTaskFetch', String(Date.now()));
   log('업무 가져오기', tasks.length + '건');
   return tasks.length + '건';
 }
 
+/** 원본 B열(마감기한)이 여러 줄에 걸쳐 병합된 경우: {탭: {줄번호(0부터): 병합 맨 위 값}} */
+function mergedB(id, tabs, valueRanges) {
+  const out = {};
+  const res = Sheets.Spreadsheets.get(id, { ranges: tabs.map(quoteTab), fields: 'sheets(properties(title),merges)' });
+  (res.sheets || []).forEach(function (sh) {
+    const t = sh.properties.title, i = tabs.indexOf(t);
+    if (i < 0) return;
+    const vals = valueRanges[i].values || [];
+    const m = out[t] = {};
+    (sh.merges || []).forEach(function (g) {
+      if (!(g.startColumnIndex <= 1 && g.endColumnIndex > 1)) return;          // B열이 들어간 병합만
+      const top = cell((vals[g.startRowIndex] || [])[0]);
+      if (!top) return;
+      for (let r = g.startRowIndex + 1; r < g.endRowIndex; r++) m[r] = top;
+    });
+  });
+  return out;
+}
+
 /** B~E를 한 덩어리로. B·C가 빈 줄은 앞 업무의 세부 단계로 붙임 */
-function groupRows(tab, rows) {
+function groupRows(tab, rows, mb) {
   const out = [];
   let cur = null;
   rows.forEach(function (r, i) {
-    const b = cell(r[0]), c = cell(r[1]), d = cell(r[2]), e = cell(r[3]);
+    let b = cell(r[0]);
+    const c = cell(r[1]), d = cell(r[2]), e = cell(r[3]);
+    if (!b && c && mb && mb[i]) b = mb[i];                             // 병합된 마감기한을 새 업무에도 적용
     if (!b && !c && !d && !e) return;
     if (isHeader(b, c)) return;
     if (!b && !c && !cur) return;                                   // 탭 맨 위 제목 줄
@@ -301,6 +323,8 @@ function guessRule(period, b) {
     if (end || after) return '매년 ' + (after ? nextM : endM) + '월 말일';
   }
   if (period === '연') {
+    const fy = t.match(/회계\s*연도\s*개시\s*(\d{1,2})\s*일\s*전/);
+    if (fy) return '매년 12월 ' + (32 - +fy[1]) + '일';                  // 1월 1일 개시 기준
     if (md) return '매년 ' + (+md[1]) + '월 ' + (+md[2]) + '일';
     if (monthOnly) return '매년 ' + (+monthOnly[1]) + '월 말일';
   }
